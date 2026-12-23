@@ -16,11 +16,6 @@ export const getShuntingMasterDashboardData = async () => {
   return res.data;
 };
 
-export const getCabinMasterDashboardData = async () => {
-  const res = await apiClient.get('/dashboard/cabin-master');
-  return res.data;
-};
-
 const mapStaffItem = (s) => ({
   id: s.id,
   employeeId: s.employeeId || s.employee_id || s.hrmsId || s.hrms_id || s.id,

@@ -40,8 +40,7 @@ const Login = () => {
         return '/dashboard/tm';
       case 'Cabin Master':
       case 'CABIN MASTER':
-      case 'CM':
-        return '/dashboard/cabin-master';
+        return '/dashboard/sm';
       case 'SHM':
       case 'SHUNTING MASTER':
       case 'Shunting Master':
@@ -77,9 +76,6 @@ const Login = () => {
     }
     if (path.startsWith('/dashboard/shunting-master')) {
       return ['SHM', 'SHUNTING MASTER', 'Shunting Master'].map(x => x.toUpperCase()).includes(r);
-    }
-    if (path.startsWith('/dashboard/cabin-master')) {
-      return ['CM', 'CABIN MASTER', 'Cabin Master'].map(x => x.toUpperCase()).includes(r);
     }
     if (path.startsWith('/dashboard/sm')) {
       return ['SM', 'SS', 'Cabin Master', 'CABIN MASTER'].map(x => x.toUpperCase()).includes(r);

@@ -52,15 +52,6 @@ router.get(
   getPmDashboard
 );
 
-// Cabin Master Dashboard (mirrors Pointsman personal dashboard)
-router.get(
-  "/cabin-master",
-  authenticate,
-  enforcePasswordChange,
-  authorize("Cabin Master", "CABIN MASTER", "CM"),
-  getPmDashboard
-);
-
 // SM Dashboard (shared with Station Master Incharge / SS / Cabin Master)
 router.get(
   "/sm",
