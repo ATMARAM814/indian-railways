@@ -1,0 +1,97 @@
+name: Deploy to Vercel Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-production-deploy
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: team_hRBoSITxnpztvppsi2UdHfhb
+
+jobs:
+  deploy-backend:
+    name: Deploy Backend (indian-railways-api)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      VERCEL_PROJECT_ID: prj_8TDNPR2WgzBtlyhQcAVXCCcRuZU1
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify VERCEL_TOKEN secret
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Missing VERCEL_TOKEN repository secret. Create a Vercel token at https://vercel.com/account/tokens (scope: INdia) and add it as VERCEL_TOKEN in GitHub Repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Deploy Backend to Vercel Production
+        run: vercel deploy --prod --yes --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
+
+  deploy-frontend:
+    name: Deploy Frontend (indian-railways + mgo8 alias)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VERCEL_PROJECT_ID: prj_1vxq6XYe9rGLTXpuUyTJjUoRpESg
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify VERCEL_TOKEN secret
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Missing VERCEL_TOKEN repository secret. Create a Vercel token at https://vercel.com/account/tokens (scope: INdia) and add it as VERCEL_TOKEN in GitHub Repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@latest
+
+      - name: Deploy Frontend to Vercel Production & Alias mgo8
+        run: |
+          OUTPUT=$(vercel deploy --prod --yes --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN")
+          echo "$OUTPUT"
+          DEPLOY_URL=$(node -e '
+            const raw = process.argv[1].trim();
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed?.deployment?.url) {
+                console.log(parsed.deployment.url.replace(/^https?:\/\//, ""));
+                process.exit(0);
+              }
+            } catch {}
+            const matches = raw.match(/https:\/\/[a-zA-Z0-9-]+\.vercel\.app/g);
+            if (matches && matches.length > 0) {
+              console.log(matches[0].replace(/^https?:\/\//, ""));
+              process.exit(0);
+            }
+            process.exit(1);
+          ' "$OUTPUT")
+          echo "Resolved deployment URL: $DEPLOY_URL"
+          vercel alias set "$DEPLOY_URL" indian-railways-mgo8.vercel.app --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
