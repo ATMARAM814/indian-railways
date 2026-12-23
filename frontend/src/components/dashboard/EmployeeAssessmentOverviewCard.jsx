@@ -106,6 +106,7 @@ const EmployeeAssessmentOverviewCard = ({
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'completed' | 'approved' | 'pending'
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [stationFilter, setStationFilter] = useState('');
   const [page, setPage] = useState(1);
 
@@ -148,7 +149,7 @@ const EmployeeAssessmentOverviewCard = ({
 
   useEffect(() => {
     setPage(1);
-  }, [activeTab, searchTerm, roleFilter, stationFilter]);
+  }, [activeTab, searchTerm, roleFilter, categoryFilter, stationFilter]);
 
   const roleOptions = useMemo(() => {
     const roles = new Set(rows.map((r) => r.role).filter(Boolean));
@@ -165,6 +166,12 @@ const EmployeeAssessmentOverviewCard = ({
       if (activeTab === 'pending' && row.isApproved) return false;
 
       if (roleFilter !== 'ALL' && row.role !== roleFilter) return false;
+
+      if (categoryFilter === 'NONE') {
+        if (row.category) return false;
+      } else if (categoryFilter !== 'ALL') {
+        if ((row.category || '').toUpperCase() !== categoryFilter) return false;
+      }
 
       if (stQ) {
         const matchesStation =
@@ -184,7 +191,7 @@ const EmployeeAssessmentOverviewCard = ({
 
       return true;
     });
-  }, [rows, activeTab, roleFilter, stationFilter, searchTerm]);
+  }, [rows, activeTab, roleFilter, categoryFilter, stationFilter, searchTerm]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const paginatedRows = useMemo(
@@ -680,13 +687,36 @@ const EmployeeAssessmentOverviewCard = ({
               </option>
             ))}
           </select>
-          {(searchTerm || stationFilter || roleFilter !== 'ALL' || activeTab !== 'all') && (
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            style={{
+              flex: '0 1 180px',
+              minWidth: '150px',
+              padding: '9px 12px',
+              fontSize: '13px',
+              borderRadius: '8px',
+              border: '1px solid #CBD5E1',
+              backgroundColor: '#FFFFFF',
+              outline: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="ALL">All Categories</option>
+            <option value="A">Category A</option>
+            <option value="B">Category B</option>
+            <option value="C">Category C</option>
+            <option value="D">Category D</option>
+            <option value="NONE">Not Categorized</option>
+          </select>
+          {(searchTerm || stationFilter || roleFilter !== 'ALL' || categoryFilter !== 'ALL' || activeTab !== 'all') && (
             <button
               type="button"
               onClick={() => {
                 setSearchTerm('');
                 setStationFilter('');
                 setRoleFilter('ALL');
+                setCategoryFilter('ALL');
                 setActiveTab('all');
               }}
               style={{
