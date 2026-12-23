@@ -89,10 +89,10 @@ async function validateApprovalHierarchy(
     return assessment;
   }
 
-  // Station Master Supervisor approves PM and Shunting Master posted at their current station
+  // Station Master Supervisor approves SHM/PM and SM Incharge posted at their current station
   if (isSmsRole) {
     if (!isSmsOrTiApprovable) {
-      throw new Error(`${approverRole} can approve only PM/Shunting Master assessments`);
+      throw new Error(`${approverRole} can approve only SHM/PM and SM Incharge assessments`);
     }
     const stationMatchRes = await pool.query(
       `SELECT 1
@@ -114,10 +114,10 @@ async function validateApprovalHierarchy(
     return assessment;
   }
 
-  // TI approves PM and Shunting Master within their TI_AREA when no active SMS is assigned to that station
+  // TI approves SHM/PM and SM Incharge within their TI_AREA when no active SMS is assigned to that station
   if (approverRole === "TI") {
     if (!isSmsOrTiApprovable) {
-      throw new Error(`${approverRole} can approve only PM/Shunting Master assessments`);
+      throw new Error(`${approverRole} can approve only SHM/PM and SM Incharge assessments`);
     }
     const hasSms = await hasStationSupervisor(assessment.assessed_user_id);
     if (hasSms) {

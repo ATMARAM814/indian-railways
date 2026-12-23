@@ -66,8 +66,10 @@ function buildAssessingOfficerSql(profileAlias = "p", roleAlias = "r", stationAl
       WHEN ${roleAlias}.name IN ('PM', 'Pointsman', 'Shunting Master', 'SHUNTING MASTER', 'SHM')
         THEN COALESCE(${smsSub}, ${tiSub}, ${aomSub}, ${aomFallbackSub}, 'Not Assigned')
       WHEN ${roleAlias}.name IN ('SM', 'Station Master', 'STATION MASTER')
-        THEN COALESCE(${tiSub}, ${aomSub}, ${aomFallbackSub}, 'Not Assigned')
-      WHEN ${roleAlias}.name IN ('SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent', 'Cabin Master', 'CABIN MASTER')
+        THEN COALESCE(${smsSub}, ${tiSub}, ${aomSub}, ${aomFallbackSub}, 'Not Assigned')
+      WHEN ${roleAlias}.name IN ('Cabin Master', 'CABIN MASTER')
+        THEN COALESCE(${smsSub}, ${aomSub}, ${aomFallbackSub}, 'Not Assigned')
+      WHEN ${roleAlias}.name IN ('SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent')
         THEN COALESCE(${smsSub}, ${tiSub}, ${aomSub}, ${aomFallbackSub}, 'Not Assigned')
       WHEN ${roleAlias}.name IN ('TM', 'Train Manager')
         THEN CASE

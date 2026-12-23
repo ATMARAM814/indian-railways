@@ -280,10 +280,10 @@ function validateAssessmentHierarchy(
     SS: ["PM", "Shunting Master", "SHUNTING MASTER", "SHM", "Cabin Master", "CABIN MASTER"],
     "Cabin Master": ["PM", "Shunting Master", "SHUNTING MASTER", "SHM"],
     "CABIN MASTER": ["PM", "Shunting Master", "SHUNTING MASTER", "SHM"],
-    TI: ["SM", "SS", "Cabin Master", "CABIN MASTER"],
-    "Station Master Supervisor": ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
-    SMS: ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
-    "STATION MASTER SUPERVISOR": ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
+    TI: ["SM", "SS", "Station Master Incharge", "STATION MASTER INCHARGE", "PM", "Pointsman", "Shunting Master", "SHUNTING MASTER", "SHM"],
+    "Station Master Supervisor": ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Pointsman", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
+    SMS: ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Pointsman", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
+    "STATION MASTER SUPERVISOR": ["SM", "SS", "Cabin Master", "CABIN MASTER", "PM", "Pointsman", "Shunting Master", "SHUNTING MASTER", "SHM", "TM", "Train Manager"],
     AOM: ["TI", "Station Master Supervisor", "SMS", "STATION MASTER SUPERVISOR"],
   };
 

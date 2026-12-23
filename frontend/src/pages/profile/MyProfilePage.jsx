@@ -539,9 +539,13 @@ const MyProfilePage = () => {
                     if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
                   } else if (['SM', 'Station Master', 'STATION MASTER'].includes(role)) {
+                    if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
                     if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
-                  } else if (['SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent', 'Cabin Master', 'CABIN MASTER'].includes(role)) {
+                  } else if (['Cabin Master', 'CABIN MASTER'].includes(role)) {
+                    if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
+                    if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
+                  } else if (['SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent'].includes(role)) {
                     if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
                     if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
