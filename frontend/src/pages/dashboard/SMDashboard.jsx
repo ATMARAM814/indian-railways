@@ -31,7 +31,9 @@ import {
   AlertTriangle, 
   Users, 
   ChevronLeft, 
-  ChevronRight 
+  ChevronRight,
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
 
 const SMDashboard = () => {
@@ -339,7 +341,7 @@ const SMDashboard = () => {
         </div>
 
         {/* KPI Cards Grid */}
-        <div className="kpi-grid-3">
+        <div className="kpi-grid">
           <StatCard 
             title="Total Employees"
             value={isKakirwar ? trainManagers.length : summary.totalEmployees}
@@ -355,6 +357,22 @@ const SMDashboard = () => {
                 scrollToSection('staff-tables-container');
               }
             }}
+          />
+          <StatCard 
+            title="Completed Assessments"
+            value={summary.completedAssessments || 0}
+            icon={<CheckCircle2 size={20} />}
+            type="success"
+            trend="Completed station evaluations"
+            onClick={() => navigate('/reports?assessmentStatus=completed')}
+          />
+          <StatCard 
+            title="Pending Assessments"
+            value={summary.pendingAssessments || 0}
+            icon={<Clock size={20} />}
+            type="warning"
+            trend="Assessments in progress"
+            onClick={() => navigate('/assessments')}
           />
           {!isKakirwar && (
             <StatCard 

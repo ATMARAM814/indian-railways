@@ -303,13 +303,6 @@ const SMSupervisorDashboard = () => {
             trend="Total supervised personnel"
           />
           <StatCard 
-            title="Pending Approvals"
-            value={summary.pendingApprovals}
-            icon={<Inbox size={20} />}
-            type="warning"
-            trend="Awaiting your approval"
-          />
-          <StatCard 
             title="Completed Approvals"
             value={summary.completedApprovals}
             icon={<ThumbsUp size={20} />}
@@ -322,6 +315,13 @@ const SMSupervisorDashboard = () => {
             icon={<ClipboardCheck size={20} />}
             type="normal"
             trend="Assessments to complete"
+          />
+          <StatCard 
+            title="Pending Approvals"
+            value={summary.pendingApprovals}
+            icon={<Inbox size={20} />}
+            type="warning"
+            trend="Awaiting your approval"
           />
           <StatCard 
             title="High Risk Staff (Cat D)"
