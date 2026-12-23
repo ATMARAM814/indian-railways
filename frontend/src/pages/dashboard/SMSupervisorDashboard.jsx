@@ -447,7 +447,7 @@ const SMSupervisorDashboard = () => {
           />
 
           <DonutChartCard 
-            title="A/B/C/D Category Distribution"
+            title="Grade/Category Distribution"
             subtitle={`Staff A/B/C/D category breakdown at ${station?.name || 'Assigned Station'}`}
             data={abcdCategoryDonutData}
             colors={['#1B365D', '#2B6CB0', '#D69E2E', '#C53030']}
