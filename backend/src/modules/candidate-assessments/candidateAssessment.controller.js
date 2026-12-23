@@ -1,8 +1,10 @@
 const service = require("./candidateAssessment.service");
+const { resolveRequestedTenure } = require("../../utils/tenure.util");
 
 async function getMyAssessmentsHistoryController(req, res) {
   try {
-    const history = await service.getMyAssessmentsHistoryService(req.user.userId);
+    const tenure = resolveRequestedTenure(req.query);
+    const history = await service.getMyAssessmentsHistoryService(req.user.userId, tenure);
     return res.status(200).json({
       success: true,
       data: history,

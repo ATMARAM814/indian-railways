@@ -1,10 +1,15 @@
 const repo = require("./candidateAssessment.repository");
 const { logAction } = require("../audit/audit.service");
+const { assertRecordInActiveTenure } = require("../../utils/tenure.util");
 
-async function verifyAssessmentOwnership(assessmentId, userId, allowedStatuses = []) {
+async function verifyAssessmentOwnership(assessmentId, userId, allowedStatuses = [], requireActiveTenure = false) {
   const assessment = await repo.getAssessmentDetailsForCandidate(assessmentId, userId);
   if (!assessment) {
     throw new Error("Assessment not found or you are not authorized to access it");
+  }
+
+  if (requireActiveTenure) {
+    assertRecordInActiveTenure(assessment, "assessment");
   }
 
   if (allowedStatuses.length > 0 && !allowedStatuses.includes(assessment.status)) {
@@ -14,8 +19,8 @@ async function verifyAssessmentOwnership(assessmentId, userId, allowedStatuses =
   return assessment;
 }
 
-async function getMyAssessmentsHistoryService(userId) {
-  return await repo.getMyAssessmentsHistory(userId);
+async function getMyAssessmentsHistoryService(userId, tenure = null) {
+  return await repo.getMyAssessmentsHistory(userId, tenure);
 }
 
 async function getActiveAssessmentService(userId) {
@@ -40,7 +45,7 @@ async function getMcqQuestionsForExamService(assessmentId, userId) {
 }
 
 async function startMcqExamService(assessmentId, userId) {
-  const assessment = await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"]);
+  const assessment = await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"], true);
 
   await logAction(
     userId,
@@ -55,7 +60,7 @@ async function startMcqExamService(assessmentId, userId) {
 }
 
 async function saveCandidateAnswerService(assessmentId, userId, questionId, selectedAnswer) {
-  await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"]);
+  await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"], true);
 
   const correctAnswer = await repo.getCorrectAnswer(questionId);
   if (!correctAnswer) {
@@ -72,7 +77,7 @@ async function toggleMarkForReviewService(assessmentId, userId, questionId, isMa
 }
 
 async function submitMcqExamService(assessmentId, userId) {
-  const assessment = await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"]);
+  const assessment = await verifyAssessmentOwnership(assessmentId, userId, ["created", "mcq_access_sent", "mcq_pending"], true);
 
   // 2. Fetch all answers to calculate score
   const dbAnswers = await repo.getMcqQuestionsForExam(assessmentId);

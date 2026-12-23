@@ -32,13 +32,38 @@ const apiClient = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT Token automatically
+// Request Interceptor: Attach JWT Token & selected tenure query params automatically
 apiClient.interceptors.request.use(
   (config) => {
     const token = sessionStorage.getItem('token');
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
     }
+
+    // Automatically scope GET requests to the selected dashboard tenure phase
+    const method = (config.method || 'get').toLowerCase();
+    const url = config.url || '';
+    const skipTenure =
+      url.includes('/tenure/options') ||
+      url.includes('/auth/') ||
+      url.includes('/health');
+
+    if (method === 'get' && !skipTenure) {
+      try {
+        const sy = sessionStorage.getItem('selected_tenure_year');
+        const sp = sessionStorage.getItem('selected_tenure_phase');
+        if (sy && sp) {
+          config.params = {
+            ...(config.params || {}),
+            tenureYear: sy,
+            tenurePhase: sp,
+          };
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     return config;
   },
   (error) => {

@@ -16,9 +16,10 @@ const {
 } = require("../users/user.repository");
 
 const { logAction } = require("../audit/audit.service");
+const { assertRecordInActiveTenure, getActiveTenure } = require("../../utils/tenure.util");
 
-async function listPendingApprovals(userId, role) {
-  return await getPendingApprovalsForUser(userId, role);
+async function listPendingApprovals(userId, role, tenure = null) {
+  return await getPendingApprovalsForUser(userId, role, tenure || getActiveTenure());
 }
 
 async function validateApprovalHierarchy(
@@ -32,6 +33,8 @@ async function validateApprovalHierarchy(
   if (!assessment) {
     throw new Error("Assessment not found");
   }
+
+  assertRecordInActiveTenure(assessment, "assessment");
 
   if (approverRole === "SUPER_ADMIN") {
     throw new Error("Super Admin does not have authority to approve assessments. Approvals must be processed by designated operating authorities (AOM, SMS, or TI).");

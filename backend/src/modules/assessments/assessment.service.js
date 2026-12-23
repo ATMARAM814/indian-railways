@@ -1,4 +1,5 @@
 const { logAction } = require("../audit/audit.service");
+const { assertRecordInActiveTenure } = require("../../utils/tenure.util");
 const {
   countActiveQuestions,
   createAssessmentRecord,
@@ -333,6 +334,7 @@ async function submitMcqAnswers(assessmentId, userId, submittedAnswers) {
  * supervisors when the original assessor has retired or transferred.
  */
 async function assertCanEvaluateAssessment(assessment, userId, actionLabel = "submit evaluation") {
+  assertRecordInActiveTenure(assessment, "assessment");
   const pool = require("../../config/database");
   const userRoleRes = await pool.query(
     `SELECT r.name, p.status FROM profiles p JOIN roles r ON r.id = p.role_id WHERE p.id = $1`,

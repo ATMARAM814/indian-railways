@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useTenure } from '../../context/TenureContext';
+import TenureSelector from '../../components/dashboard/TenureSelector';
 import { getSmDashboardData } from '../../api/dashboardApi';
 import { 
   mapRoleDistribution, 
@@ -34,6 +36,7 @@ import {
 
 const SMDashboard = () => {
   const { user, logout } = useAuth();
+  const { tenureVersion } = useTenure();
   const navigate = useNavigate();
   const isKakirwar = user?.hrmsId === 'BKFOEQ' || user?.hrms_id === 'BKFOEQ' || user?.id === '439a8db6-2546-4858-abbc-3752f4acb536';
   const [data, setData] = useState(null);
@@ -107,7 +110,7 @@ const SMDashboard = () => {
       }
     };
     fetchActive();
-  }, []);
+  }, [tenureVersion]);
 
   if (loading) {
     return (
@@ -320,15 +323,18 @@ const SMDashboard = () => {
           </div>
         )}
 
-        <div className="page-header-container">
-          <h1 className="page-title">{isKakirwar ? 'Lobby Supervisor Dashboard' : 'Station Dashboard'}</h1>
-          <p className="page-subtitle">
-            {isKakirwar ? (
-              <>Lobby Supervisor console for <strong>{user?.fullName || user?.full_name || 'ANANT KAKIRWAR'}</strong>. Managing train managers safety evaluations and staff readiness.</>
-            ) : (
-              <>Station Master console for <strong>{user?.fullName || user?.full_name || 'SM User'}</strong>. Monitoring station safety evaluations and staff readiness.</>
-            )}
-          </p>
+        <div className="page-header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">{isKakirwar ? 'Lobby Supervisor Dashboard' : 'Station Dashboard'}</h1>
+            <p className="page-subtitle">
+              {isKakirwar ? (
+                <>Lobby Supervisor console for <strong>{user?.fullName || user?.full_name || 'ANANT KAKIRWAR'}</strong>. Managing train managers safety evaluations and staff readiness.</>
+              ) : (
+                <>Station Master console for <strong>{user?.fullName || user?.full_name || 'SM User'}</strong>. Monitoring station safety evaluations and staff readiness.</>
+              )}
+            </p>
+          </div>
+          <TenureSelector />
         </div>
 
         {/* KPI Cards Grid */}

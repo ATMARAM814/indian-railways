@@ -1,6 +1,8 @@
 // SuperAdminDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenure } from '../../context/TenureContext';
+import TenureSelector from '../../components/dashboard/TenureSelector';
 import { useNavigate } from 'react-router-dom';
 import { getSuperAdminDashboardData, getSuperAdminHighRiskStaff, getDashboardCategoryCandidates } from '../../api/dashboardApi';
 import HighRiskWatchlist from '../../components/stations/HighRiskWatchlist';
@@ -51,6 +53,7 @@ import {
 
 const SuperAdminDashboard = () => {
   const { user, logout } = useAuth();
+  const { tenureVersion } = useTenure();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -101,7 +104,7 @@ const SuperAdminDashboard = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [tenureVersion]);
 
   const safeArray = (arr) => (Array.isArray(arr) ? arr : []);
 
@@ -257,11 +260,14 @@ const SuperAdminDashboard = () => {
   return (
     <DashboardLayout>
       <div className="dashboard-content">
-        <div className="page-header-container">
-          <h1 className="page-title">Super Admin System-wide Dashboard</h1>
-          <p className="page-subtitle">
-            System administration console for <strong>{user?.fullName || user?.full_name || 'Admin User'}</strong>. Global safety metrics, staff audits, and active configurations.
-          </p>
+        <div className="page-header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">Super Admin System-wide Dashboard</h1>
+            <p className="page-subtitle">
+              System administration console for <strong>{user?.fullName || user?.full_name || 'Admin User'}</strong>. Global safety metrics, staff audits, and active configurations.
+            </p>
+          </div>
+          <TenureSelector />
         </div>
 
         <div className="kpi-grid">

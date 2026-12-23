@@ -2,6 +2,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { TenureProvider } from './context/TenureContext';
 
 import ProtectedRoute from './routes/ProtectedRoute';
 import RoleRoute from './routes/RoleRoute';
@@ -199,6 +200,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <TenureProvider>
       <Router>
         <React.Suspense fallback={<PageLoader />}>
           <Routes>
@@ -776,6 +778,7 @@ function App() {
           </Routes>
         </React.Suspense>
       </Router>
+      </TenureProvider>
     </AuthProvider>
   );
 }

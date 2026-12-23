@@ -1,6 +1,8 @@
 // SMSupervisorDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenure } from '../../context/TenureContext';
+import TenureSelector from '../../components/dashboard/TenureSelector';
 import { getSmSupervisorDashboardData } from '../../api/dashboardApi';
 import { 
   mapRoleDistribution, 
@@ -38,6 +40,7 @@ import {
 
 const SMSupervisorDashboard = () => {
   const { user, logout } = useAuth();
+  const { tenureVersion } = useTenure();
   const isPdRaut = user?.hrmsId === 'QASJDT' || user?.hrms_id === 'QASJDT' || user?.id === '75524970-3891-4321-9e96-2c0002d601a3';
   const [data, setData] = useState(null);
   const [activeAssessment, setActiveAssessment] = useState(null);
@@ -100,7 +103,7 @@ const SMSupervisorDashboard = () => {
       }
     };
     fetchActive();
-  }, []);
+  }, [tenureVersion]);
 
   if (loading) {
     return (
@@ -282,11 +285,14 @@ const SMSupervisorDashboard = () => {
           </div>
         )}
 
-        <div className="page-header-container">
-          <h1 className="page-title">Station Master Supervisor Dashboard</h1>
-          <p className="page-subtitle">
-            Supervisor console for <strong>{user?.fullName || user?.full_name || 'SMS User'}</strong>. Managing station evaluations, safety trends, and workflow approvals.
-          </p>
+        <div className="page-header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">Station Master Supervisor Dashboard</h1>
+            <p className="page-subtitle">
+              Supervisor console for <strong>{user?.fullName || user?.full_name || 'SMS User'}</strong>. Managing station evaluations, safety trends, and workflow approvals.
+            </p>
+          </div>
+          <TenureSelector />
         </div>
 
         {/* KPI Cards Grid */}

@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { getRequestTenure } = require("../../utils/tenure.util");
 
 // ==========================================
 // SCOPE RESOLUTION HELPERS (USED BY SERVICE)
@@ -43,7 +44,8 @@ async function getAomDivision(profileId) {
 // ==========================================
 
 function buildAssessmentsWhere(filters, scope, values) {
-  const conditions = [];
+  const t = getRequestTenure();
+  const conditions = [`a.tenure_year = ${t.year}`, `a.tenure_phase = ${t.phase}`];
 
   // --- Scope Restrictions ---
   if (scope.type === "PM") {
@@ -433,18 +435,18 @@ async function getStaffPerformanceReport(filters, scope) {
       LIMIT 1
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-    LEFT JOIN assessments a ON a.assessed_user_id = p.id AND a.status = 'completed' ${assessmentDateJoinCond}
+    LEFT JOIN assessments a ON a.assessed_user_id = p.id AND a.status = 'completed' AND a.tenure_year = ${getRequestTenure().year} AND a.tenure_phase = ${getRequestTenure().phase} ${assessmentDateJoinCond}
     LEFT JOIN LATERAL (
       SELECT id, status, percentage, evaluated_at, approval_status, created_at
       FROM assessments
-      WHERE assessed_user_id = p.id ${latestDateCond}
+      WHERE assessed_user_id = p.id AND tenure_year = ${getRequestTenure().year} AND tenure_phase = ${getRequestTenure().phase} ${latestDateCond}
       ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) latest_a ON true
     LEFT JOIN LATERAL (
       SELECT id, percentage, evaluated_at, approval_status
       FROM assessments
-      WHERE assessed_user_id = p.id AND status = 'completed' ${latestDateCond}
+      WHERE assessed_user_id = p.id AND status = 'completed' AND tenure_year = ${getRequestTenure().year} AND tenure_phase = ${getRequestTenure().phase} ${latestDateCond}
       ORDER BY evaluated_at DESC NULLS LAST, created_at DESC, id DESC
       LIMIT 1
     ) latest_completed ON true
@@ -641,7 +643,7 @@ async function getStationSummaryReport(filters, scope) {
       LIMIT 1
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-    LEFT JOIN assessments a ON a.assessed_user_id = p.id ${assessmentDateJoinCond}
+    LEFT JOIN assessments a ON a.assessed_user_id = p.id AND a.tenure_year = ${getRequestTenure().year} AND a.tenure_phase = ${getRequestTenure().phase} ${assessmentDateJoinCond}
     ${whereClause}
     GROUP BY s.id, s.station_name, s.station_code
     ORDER BY s.station_name
@@ -681,7 +683,8 @@ async function countStationSummaryReport(filters, scope) {
 // ==========================================
 
 function buildApprovalWhere(filters, scope, values) {
-  const conditions = [];
+  const t = getRequestTenure();
+  const conditions = [`a.tenure_year = ${t.year}`, `a.tenure_phase = ${t.phase}`];
 
   // --- Scope Restrictions ---
   if (scope.type === "PM") {
@@ -959,7 +962,8 @@ function buildQueryContext(filters, scope) {
 
   const profileValuesCount = values.length;
 
-  const assessConditions = [];
+  const t = getRequestTenure();
+  const assessConditions = [`a.tenure_year = ${t.year}`, `a.tenure_phase = ${t.phase}`];
   if (filters.assessmentStatus) {
     if (filters.assessmentStatus === 'completed') {
       assessConditions.push(`(a.status = 'completed' AND (a.approval_status = 'approved' OR a.approval_status = 'rejected'))`);
@@ -1075,7 +1079,7 @@ async function getReportsSummaryDb(filters, scope) {
         ELSE 0
       END as "safetyComplianceRate",
       (SELECT COUNT(DISTINCT id) FROM scoped_profiles WHERE category_code = 'D' OR id IN (
-         SELECT assessed_user_id FROM assessments WHERE status = 'completed' AND (percentage <= 25 OR alcoholic_status = 'Alcoholic')
+         SELECT assessed_user_id FROM assessments WHERE status = 'completed' AND tenure_year = ${getRequestTenure().year} AND tenure_phase = ${getRequestTenure().phase} AND (percentage <= 25 OR alcoholic_status = 'Alcoholic')
       ))::int as "highRiskStaff",
       COUNT(DISTINCT sp.station_id)::int as "activeStations",
       COUNT(DISTINCT sa.assessment_cycle) FILTER (WHERE sa.assessment_cycle IS NOT NULL)::int as "assessmentCyclesCompleted"
@@ -1331,7 +1335,7 @@ async function getReportsStationsDb(filters, scope) {
       COUNT(DISTINCT p.id) FILTER (WHERE sc.category_code = 'C')::int as "categoryC",
       COUNT(DISTINCT p.id) FILTER (WHERE sc.category_code = 'D')::int as "categoryD",
       COUNT(DISTINCT p.id) FILTER (WHERE sc.category_code = 'D' OR p.id IN (
-        SELECT assessed_user_id FROM assessments WHERE status = 'completed' AND (percentage <= 25 OR alcoholic_status = 'Alcoholic')
+        SELECT assessed_user_id FROM assessments WHERE status = 'completed' AND tenure_year = ${getRequestTenure().year} AND tenure_phase = ${getRequestTenure().phase} AND (percentage <= 25 OR alcoholic_status = 'Alcoholic')
       ))::int as "highRiskCount",
       COUNT(DISTINCT a.id) FILTER (WHERE a.approval_status = 'pending_approval')::int as "pendingApprovals"
     FROM stations s
@@ -1344,7 +1348,7 @@ async function getReportsStationsDb(filters, scope) {
       LIMIT 1
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-    LEFT JOIN assessments a ON a.assessed_user_id = p.id
+    LEFT JOIN assessments a ON a.assessed_user_id = p.id AND a.tenure_year = ${getRequestTenure().year} AND a.tenure_phase = ${getRequestTenure().phase}
     ${whereClause}
     GROUP BY s.id, s.station_code, s.station_name
     ORDER BY s.station_code ASC;
@@ -1385,6 +1389,8 @@ async function getReportsCyclesDb(filters, scope) {
     FROM assessments a
     JOIN scoped_profiles sp ON sp.id = a.assessed_user_id
     WHERE a.status NOT IN ('cancelled', 'invalid_test_record')
+      AND a.tenure_year = ${getRequestTenure().year}
+      AND a.tenure_phase = ${getRequestTenure().phase}
     GROUP BY a.assessment_cycle, a.assessment_type
     ORDER BY "cycleName" ASC, "assessmentType" ASC;
   `;
@@ -1459,6 +1465,8 @@ async function getEmployeeReportDb(employeeId) {
     FROM assessments a
     JOIN profiles assessor ON assessor.id = a.assessor_user_id
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = ${getRequestTenure().year}
+      AND a.tenure_phase = ${getRequestTenure().phase}
     ORDER BY a.created_at DESC;
   `;
   const historyRes = await pool.query(historyQuery, [employeeId]);
@@ -1472,6 +1480,8 @@ async function getEmployeeReportDb(employeeId) {
       a.percentage as "score"
     FROM assessments a
     WHERE a.assessed_user_id = $1 AND a.status = 'completed'
+      AND a.tenure_year = ${getRequestTenure().year}
+      AND a.tenure_phase = ${getRequestTenure().phase}
     ORDER BY a.created_at ASC;
   `;
   const trendRes = await pool.query(trendQuery, [employeeId]);
@@ -1511,6 +1521,8 @@ async function getEmployeeReportDb(employeeId) {
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     WHERE a.assessed_user_id = $1 AND a.status = 'completed'
+      AND a.tenure_year = ${getRequestTenure().year}
+      AND a.tenure_phase = ${getRequestTenure().phase}
     ORDER BY a.created_at DESC
     LIMIT 1;
   `;

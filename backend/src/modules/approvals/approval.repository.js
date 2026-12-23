@@ -1,6 +1,8 @@
 const pool = require("../../config/database");
+const { getActiveTenure } = require("../../utils/tenure.util");
 
-async function getPendingApprovalsForUser(userId, role) {
+async function getPendingApprovalsForUser(userId, role, tenure = null) {
+  const activeTenure = tenure || getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -41,6 +43,8 @@ async function getPendingApprovalsForUser(userId, role) {
       ON s_assessor.id = ssp_assessor.station_id
     WHERE a.status = 'completed'
       AND a.approval_status = 'pending_approval'
+      AND a.tenure_year = $3
+      AND a.tenure_phase = $4
       AND (
         -- Train Managers and supervisory/station roles ALWAYS route to AOM for approval (even after transfers)
         ($1 = 'AOM' AND (
@@ -113,7 +117,9 @@ async function getPendingApprovalsForUser(userId, role) {
 
   const result = await pool.query(query, [
     role,
-    userId
+    userId,
+    activeTenure.year,
+    activeTenure.phase,
   ]);
 
   return result.rows;

@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { getActiveTenure, getRequestTenure } = require("../../utils/tenure.util");
 
 // ==========================================
 // AUTO-MIGRATION RUNNER
@@ -154,6 +155,8 @@ async function getCandidateDetailsDb(profileId) {
         SELECT EXISTS (
           SELECT 1 FROM assessments a_active
           WHERE a_active.assessed_user_id = p.id
+            AND a_active.tenure_year = ${getRequestTenure().year}
+            AND a_active.tenure_phase = ${getRequestTenure().phase}
             AND a_active.status IN ('scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted', 'pending_approval', 'created')
         )
       ) as "hasActiveTest"
@@ -171,6 +174,8 @@ async function getCandidateDetailsDb(profileId) {
     LEFT JOIN LATERAL (
       SELECT percentage FROM assessments
       WHERE assessed_user_id = p.id AND status = 'completed' AND approval_status = 'approved'
+        AND tenure_year = ${getRequestTenure().year}
+        AND tenure_phase = ${getRequestTenure().phase}
       ORDER BY created_at DESC
       LIMIT 1
     ) lca ON true
@@ -207,6 +212,7 @@ async function getCounselingSubjectsForRoleDb(roleCode) {
 }
 
 async function getCandidateCounselingStatusesDb(profileId) {
+  const t = getRequestTenure();
   const query = `
     SELECT 
       scs.subject_id as "subjectId",
@@ -215,22 +221,27 @@ async function getCandidateCounselingStatusesDb(profileId) {
       p.full_name as "markedByName"
     FROM staff_counseling_status scs
     LEFT JOIN profiles p ON p.id = scs.marked_by
-    WHERE scs.profile_id = $1;
+    WHERE scs.profile_id = $1
+      AND scs.tenure_year = ${t.year}
+      AND scs.tenure_phase = ${t.phase};
   `;
   const result = await pool.query(query, [profileId]);
   return result.rows;
 }
 
 async function upsertCounselingStatusDb({ profileId, subjectId, isCompleted, markedBy }) {
+  const active = getActiveTenure();
   const query = `
-    INSERT INTO staff_counseling_status (profile_id, subject_id, is_completed, marked_by, marked_at, updated_at)
-    VALUES ($1, $2, $3, $4, NOW(), NOW())
+    INSERT INTO staff_counseling_status (profile_id, subject_id, is_completed, marked_by, marked_at, updated_at, tenure_year, tenure_phase)
+    VALUES ($1, $2, $3, $4, NOW(), NOW(), ${active.year}, ${active.phase})
     ON CONFLICT (profile_id, subject_id) DO UPDATE
     SET 
       is_completed = EXCLUDED.is_completed,
       marked_by = EXCLUDED.marked_by,
       marked_at = NOW(),
-      updated_at = NOW()
+      updated_at = NOW(),
+      tenure_year = ${active.year},
+      tenure_phase = ${active.phase}
     RETURNING *;
   `;
   const result = await pool.query(query, [profileId, subjectId, isCompleted, markedBy]);
@@ -294,11 +305,15 @@ async function getCounselingDirectoryCandidatesDb({ assessorId, assessorRole }) 
         SELECT MAX(completed_at) 
         FROM staff_counseling_history 
         WHERE profile_id = p.id
+          AND tenure_year = ${getRequestTenure().year}
+          AND tenure_phase = ${getRequestTenure().phase}
       ) as "prevCounselingDate",
       (
         SELECT COUNT(*)::int 
         FROM staff_counseling_history 
         WHERE profile_id = p.id
+          AND tenure_year = ${getRequestTenure().year}
+          AND tenure_phase = ${getRequestTenure().phase}
       ) as "historyCount"
     FROM staff_station_postings ssp
     JOIN stations s ON s.id = ssp.station_id
@@ -314,14 +329,19 @@ async function getCounselingDirectoryCandidatesDb({ assessorId, assessorRole }) 
     LEFT JOIN LATERAL (
       SELECT percentage FROM assessments
       WHERE assessed_user_id = p.id AND status = 'completed' AND approval_status = 'approved'
+        AND tenure_year = ${getRequestTenure().year}
+        AND tenure_phase = ${getRequestTenure().phase}
       ORDER BY created_at DESC
       LIMIT 1
     ) lca ON true
     WHERE ssp.is_current = true
+      AND lca.percentage IS NOT NULL
       AND COALESCE(sc.category_code, CASE WHEN lca.percentage <= 25 THEN 'D' WHEN lca.percentage >= 26 AND lca.percentage < 50 THEN 'C' ELSE NULL END) IN ('C', 'D')
       AND NOT EXISTS (
         SELECT 1 FROM assessments a_active
         WHERE a_active.assessed_user_id = p.id
+          AND a_active.tenure_year = ${getRequestTenure().year}
+          AND a_active.tenure_phase = ${getRequestTenure().phase}
           AND a_active.status IN ('scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted', 'pending_approval', 'created')
       )
       ${scopeCondition}
@@ -333,6 +353,7 @@ async function getCounselingDirectoryCandidatesDb({ assessorId, assessorRole }) 
 }
 
 async function getCandidateCounselingHistoryDb(profileId) {
+  const t = getRequestTenure();
   const query = `
     SELECT 
       sch.id,
@@ -344,6 +365,8 @@ async function getCandidateCounselingHistoryDb(profileId) {
     LEFT JOIN profiles p ON p.id = sch.completed_by
     LEFT JOIN assessments a ON a.id = sch.assessment_id
     WHERE sch.profile_id = $1
+      AND sch.tenure_year = ${t.year}
+      AND sch.tenure_phase = ${t.phase}
     ORDER BY sch.completed_at DESC;
   `;
   const result = await pool.query(query, [profileId]);
@@ -351,9 +374,10 @@ async function getCandidateCounselingHistoryDb(profileId) {
 }
 
 async function insertCounselingHistoryDb({ profileId, completedBy, assessmentId }) {
+  const active = getActiveTenure();
   const query = `
-    INSERT INTO staff_counseling_history (profile_id, completed_by, assessment_id, completed_at)
-    VALUES ($1, $2, $3, NOW())
+    INSERT INTO staff_counseling_history (profile_id, completed_by, assessment_id, completed_at, tenure_year, tenure_phase)
+    VALUES ($1, $2, $3, NOW(), ${active.year}, ${active.phase})
     RETURNING *;
   `;
   const result = await pool.query(query, [profileId, completedBy, assessmentId]);
@@ -361,8 +385,9 @@ async function insertCounselingHistoryDb({ profileId, completedBy, assessmentId 
 }
 
 async function clearCandidateCounselingStatusesDb(profileId) {
+  const active = getActiveTenure();
   await pool.query(
-    "DELETE FROM staff_counseling_status WHERE profile_id = $1",
+    `DELETE FROM staff_counseling_status WHERE profile_id = $1 AND tenure_year = ${active.year} AND tenure_phase = ${active.phase}`,
     [profileId]
   );
 }
@@ -427,8 +452,9 @@ async function getEligibleCandidatesForSchedulingDb({ assessorId, assessorRole, 
 }
 
 async function scheduleCounselingDb({ profileId, scheduledBy }) {
+  const active = getActiveTenure();
   const activeCheck = await pool.query(
-    "SELECT 1 FROM manual_counseling_schedules WHERE profile_id = $1 AND status = 'scheduled'",
+    `SELECT 1 FROM manual_counseling_schedules WHERE profile_id = $1 AND status = 'scheduled' AND tenure_year = ${active.year} AND tenure_phase = ${active.phase}`,
     [profileId]
   );
   if (activeCheck.rows.length > 0) {
@@ -436,8 +462,8 @@ async function scheduleCounselingDb({ profileId, scheduledBy }) {
   }
 
   const query = `
-    INSERT INTO manual_counseling_schedules (profile_id, scheduled_by, status, scheduled_at)
-    VALUES ($1, $2, 'scheduled', NOW())
+    INSERT INTO manual_counseling_schedules (profile_id, scheduled_by, status, scheduled_at, tenure_year, tenure_phase)
+    VALUES ($1, $2, 'scheduled', NOW(), ${active.year}, ${active.phase})
     RETURNING *;
   `;
   const result = await pool.query(query, [profileId, scheduledBy]);
@@ -492,10 +518,14 @@ async function getScheduledCounselingListDb({ assessorId, assessorRole }) {
     LEFT JOIN LATERAL (
       SELECT percentage FROM assessments
       WHERE assessed_user_id = p.id AND status = 'completed' AND approval_status = 'approved'
+        AND tenure_year = ${getRequestTenure().year}
+        AND tenure_phase = ${getRequestTenure().phase}
       ORDER BY created_at DESC
       LIMIT 1
     ) lca ON true
     WHERE mcs.status = 'scheduled'
+      AND mcs.tenure_year = ${getRequestTenure().year}
+      AND mcs.tenure_phase = ${getRequestTenure().phase}
       ${scopeCondition}
     ORDER BY mcs.scheduled_at DESC;
   `;
@@ -559,6 +589,8 @@ async function getRetestHistoryDb({ assessorId, assessorRole }) {
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     WHERE (a.assessment_type = 'Retest' OR a.id IN (SELECT assessment_id FROM staff_counseling_history WHERE assessment_id IS NOT NULL))
+      AND a.tenure_year = ${getRequestTenure().year}
+      AND a.tenure_phase = ${getRequestTenure().phase}
       AND a.status = 'completed'
       AND a.approval_status = 'approved'
       ${scopeCondition}

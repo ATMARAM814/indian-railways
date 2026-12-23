@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { getActiveTenure } = require("../../utils/tenure.util");
 
 async function runAutoMigration() {
   const query = `
@@ -20,7 +21,8 @@ if (process.env.RUN_AUTO_MIGRATION === "true") {
   runAutoMigration();
 }
 
-async function getMyAssessmentsHistory(userId) {
+async function getMyAssessmentsHistory(userId, tenure = null) {
+  const activeTenure = tenure || getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -37,18 +39,23 @@ async function getMyAssessmentsHistory(userId) {
       a.submitted_at,
       a.evaluated_at,
       a.alcoholic_status,
+      a.tenure_year,
+      a.tenure_phase,
       (SELECT COUNT(*)::int FROM assessment_mcq_questions WHERE assessment_id = a.id) as question_count
     FROM assessments a
     JOIN profiles assessor ON assessor.id = a.assessor_user_id
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = $2
+      AND a.tenure_phase = $3
       AND a.status IN ('completed', 'mcq_submitted', 'evaluated', 'approved')
     ORDER BY a.created_at DESC;
   `;
-  const result = await pool.query(query, [userId]);
+  const result = await pool.query(query, [userId, activeTenure.year, activeTenure.phase]);
   return result.rows;
 }
 
 async function getActiveAssessment(userId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -60,6 +67,8 @@ async function getActiveAssessment(userId) {
       assessed.designation as assessed_designation,
       assessor.full_name as assessor_name,
       a.created_at,
+      a.tenure_year,
+      a.tenure_phase,
       station.station_name as station_name,
       station.station_code as station_code,
       (SELECT COUNT(*)::int FROM assessment_mcq_questions WHERE assessment_id = a.id) as question_count
@@ -69,11 +78,13 @@ async function getActiveAssessment(userId) {
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = assessed.id AND ssp.is_current = true
     LEFT JOIN stations station ON station.id = ssp.station_id
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = $2
+      AND a.tenure_phase = $3
       AND a.status IN ('created', 'mcq_access_sent', 'mcq_pending')
     ORDER BY a.created_at DESC
     LIMIT 1;
   `;
-  const result = await pool.query(query, [userId]);
+  const result = await pool.query(query, [userId, activeTenure.year, activeTenure.phase]);
   return result.rows[0] || null;
 }
 

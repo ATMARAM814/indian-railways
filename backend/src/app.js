@@ -17,8 +17,10 @@ const auditRoutes = require("./modules/audit/audit.routes");
 const questionBankRoutes = require("./modules/question-bank/questionBank.routes");
 const candidateAssessmentRoutes = require("./modules/candidate-assessments/candidateAssessment.routes");
 const counselingRoutes = require("./modules/counseling/counseling.routes");
+const tenureRoutes = require("./modules/tenure/tenure.routes");
 const { getPmeRefStatusController } = require("./modules/assessments/assessment.controller");
 const { globalErrorHandler } = require("./middleware/error.middleware");
+const { tenureContextMiddleware } = require("./utils/tenure.util");
 
 const app = express();
 
@@ -86,6 +88,9 @@ app.use(globalLimiter);
 app.use(express.json({ limit: "10mb" })); // Protection from large JSON payloads
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
+// 5b. Attach resolved half-yearly tenure context for all downstream queries
+app.use(tenureContextMiddleware);
+
 // 6. Define Routes
 app.use("/auth", authLimiter, authRoutes); // Apply stricter rate limiter to auth endpoints
 app.use("/stations", stationRoutes);
@@ -99,6 +104,7 @@ app.use("/question-bank", questionBankRoutes);
 app.use("/admin/question-bank", questionBankRoutes);
 app.use("/my-assessments", candidateAssessmentRoutes);
 app.use("/counseling", counselingRoutes);
+app.use("/tenure", tenureRoutes);
 
 app.get("/me/pme-ref-status", authenticate, getPmeRefStatusController);
 

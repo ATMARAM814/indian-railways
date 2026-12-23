@@ -5,11 +5,15 @@ const {
   modifyAssessmentService,
 } = require("./approval.service");
 
+const { resolveRequestedTenure } = require("../../utils/tenure.util");
+
 async function getPendingApprovalsController(req, res) {
   try {
+    const tenure = resolveRequestedTenure(req.query);
     const approvals = await listPendingApprovals(
       req.user.userId,
-      req.user.role
+      req.user.role,
+      tenure
     );
 
     return res.status(200).json({

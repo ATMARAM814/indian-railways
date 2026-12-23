@@ -1,6 +1,8 @@
 // TIDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenure } from '../../context/TenureContext';
+import TenureSelector from '../../components/dashboard/TenureSelector';
 import { useNavigate } from 'react-router-dom';
 import { getTiDashboardData, getDashboardCategoryCandidates } from '../../api/dashboardApi';
 import HighRiskWatchlist from '../../components/stations/HighRiskWatchlist';
@@ -49,6 +51,7 @@ import {
 
 const TIDashboard = () => {
   const { user, logout } = useAuth();
+  const { tenureVersion } = useTenure();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [personalTrend, setPersonalTrend] = useState([]);
@@ -124,7 +127,7 @@ const TIDashboard = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [tenureVersion]);
 
   if (loading) {
     return (
@@ -275,11 +278,14 @@ const TIDashboard = () => {
   return (
     <DashboardLayout>
       <div className="dashboard-content">
-        <div className="page-header-container">
-          <h1 className="page-title">Traffic Inspector Dashboard</h1>
-          <p className="page-subtitle">
-            Overview console for <strong>{user?.fullName || user?.full_name || 'TI User'}</strong>. Managing safety metrics and evaluation approvals across assigned stations.
-          </p>
+        <div className="page-header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">Traffic Inspector Dashboard</h1>
+            <p className="page-subtitle">
+              Overview console for <strong>{user?.fullName || user?.full_name || 'TI User'}</strong>. Managing safety metrics and evaluation approvals across assigned stations.
+            </p>
+          </div>
+          <TenureSelector />
         </div>
 
         {/* KPI Cards Grid */}

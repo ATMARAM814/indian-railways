@@ -1,4 +1,36 @@
-const pool = require("../../config/database");
+const rawPool = require("../../config/database");
+const { getRequestTenure } = require("../../utils/tenure.util");
+
+const SQL_KEYWORDS = new Set([
+  "WHERE", "ORDER", "GROUP", "HAVING", "LIMIT", "OFFSET", "JOIN",
+  "LEFT", "RIGHT", "INNER", "FULL", "CROSS", "ON", "UNION", "INTERSECT",
+  "EXCEPT", "SET", "VALUES", "AND", "OR", "FETCH", "FOR"
+]);
+
+function scopeTableByTenure(sql, tableName, year, phase) {
+  const re = new RegExp(`\\b(FROM|JOIN)\\s+${tableName}\\b(\\s+(?:AS\\s+)?([a-zA-Z_][a-zA-Z0-9_]*))?`, "gi");
+  return sql.replace(re, (match, kw, fullAlias, alias) => {
+    const sub = `(SELECT * FROM ${tableName} WHERE tenure_year = ${year} AND tenure_phase = ${phase})`;
+    if (alias && !SQL_KEYWORDS.has(alias.toUpperCase())) {
+      return `${kw} ${sub}${fullAlias}`;
+    }
+    return `${kw} ${sub} AS ${tableName}${fullAlias || ""}`;
+  });
+}
+
+const pool = {
+  query(text, params) {
+    if (typeof text === "string") {
+      const t = getRequestTenure();
+      const y = Number(t.year);
+      const p = Number(t.phase);
+      let scoped = scopeTableByTenure(text, "assessments", y, p);
+      scoped = scopeTableByTenure(scoped, "category_history", y, p);
+      return rawPool.query(scoped, params);
+    }
+    return rawPool.query(text, params);
+  },
+};
 
 // ==========================================
 // SCOPE / IDENTIFIER HELPERS

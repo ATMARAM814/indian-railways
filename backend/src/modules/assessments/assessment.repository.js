@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { getActiveTenure } = require("../../utils/tenure.util");
 
 function normalizeRoleCode(roleCode) {
   if (!roleCode) return roleCode;
@@ -215,6 +216,7 @@ async function createAssessmentRecord({
   dueDate,
   instructionsRemarks,
 }) {
+  const activeTenure = getActiveTenure();
   const query = `
     INSERT INTO assessments (
       assessed_user_id,
@@ -226,9 +228,11 @@ async function createAssessmentRecord({
       scheduled_date,
       due_date,
       instructions_remarks,
+      tenure_year,
+      tenure_phase,
       status
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'mcq_access_sent')
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'mcq_access_sent')
     RETURNING *;
   `;
 
@@ -242,19 +246,24 @@ async function createAssessmentRecord({
     scheduledDate || null,
     dueDate || null,
     instructionsRemarks || null,
+    activeTenure.year,
+    activeTenure.phase,
   ]);
 
   return result.rows[0];
 }
 
 async function hasActiveAssessment(employeeId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT 1 FROM assessments
     WHERE assessed_user_id = $1
+      AND tenure_year = $2
+      AND tenure_phase = $3
       AND status IN ('scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted', 'pending_approval', 'created')
     LIMIT 1;
   `;
-  const res = await pool.query(query, [employeeId]);
+  const res = await pool.query(query, [employeeId, activeTenure.year, activeTenure.phase]);
   return res.rows.length > 0;
 }
 
@@ -270,6 +279,7 @@ async function cancelAssessmentRecord(assessmentId, reason) {
 }
 
 async function getEmployeeAssessmentHistory(employeeId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -285,10 +295,14 @@ async function getEmployeeAssessmentHistory(employeeId) {
       a.approved_at,
       assessor.full_name as assessor_name,
       a.assessed_role_code,
-      a.alcoholic_status
+      a.alcoholic_status,
+      a.tenure_year,
+      a.tenure_phase
     FROM assessments a
     JOIN profiles assessor ON assessor.id = a.assessor_user_id
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = ${activeTenure.year}
+      AND a.tenure_phase = ${activeTenure.phase}
     ORDER BY a.created_at DESC;
   `;
   const result = await pool.query(query, [employeeId]);
@@ -616,6 +630,7 @@ async function getAssessmentResult(assessmentId) {
 }
 
 async function getAssessmentsCreatedByUser(userId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -629,11 +644,15 @@ async function getAssessmentsCreatedByUser(userId) {
       a.percentage,
       a.created_at,
       a.submitted_at,
-      a.evaluated_at
+      a.evaluated_at,
+      a.tenure_year,
+      a.tenure_phase
     FROM assessments a
     JOIN profiles assessed
       ON assessed.id = a.assessed_user_id
     WHERE a.assessor_user_id = $1
+      AND a.tenure_year = ${activeTenure.year}
+      AND a.tenure_phase = ${activeTenure.phase}
       ${userId === '75524970-3891-4321-9e96-2c0002d601a3' ? "AND a.assessed_role_code != 'TM'" : ''}
     ORDER BY a.created_at DESC;
   `;
@@ -643,6 +662,7 @@ async function getAssessmentsCreatedByUser(userId) {
 }
 
 async function getPendingAssessmentsForUser(userId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -650,11 +670,15 @@ async function getPendingAssessmentsForUser(userId) {
       a.assessed_role_code,
       assessor.full_name as assessor_name,
       assessor.hrms_id as assessor_hrms_id,
-      a.created_at
+      a.created_at,
+      a.tenure_year,
+      a.tenure_phase
     FROM assessments a
     JOIN profiles assessor
       ON assessor.id = a.assessor_user_id
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = ${activeTenure.year}
+      AND a.tenure_phase = ${activeTenure.phase}
       AND a.status IN ('created', 'mcq_access_sent', 'mcq_pending')
     ORDER BY a.created_at DESC;
   `;
@@ -664,6 +688,7 @@ async function getPendingAssessmentsForUser(userId) {
 }
 
 async function getPendingEvaluationsForAssessor(userId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -692,6 +717,8 @@ async function getPendingEvaluationsForAssessor(userId) {
     LEFT JOIN staff_station_postings ssp_me
       ON ssp_me.profile_id = me.id AND ssp_me.is_current = true
     WHERE a.status = 'mcq_submitted'
+      AND a.tenure_year = ${activeTenure.year}
+      AND a.tenure_phase = ${activeTenure.phase}
       AND assessed.status = 'active'
       ${userId === '75524970-3891-4321-9e96-2c0002d601a3' ? "AND a.assessed_role_code NOT IN ('TM', 'Train Manager')" : ''}
       AND (
@@ -778,6 +805,7 @@ async function getPendingEvaluationsForAssessor(userId) {
 }
 
 async function getAssessmentResultsForUser(userId) {
+  const activeTenure = getActiveTenure();
   const query = `
     SELECT
       a.id,
@@ -791,9 +819,13 @@ async function getAssessmentResultsForUser(userId) {
       a.created_at,
       a.submitted_at,
       a.evaluated_at,
-      a.alcoholic_status
+      a.alcoholic_status,
+      a.tenure_year,
+      a.tenure_phase
     FROM assessments a
     WHERE a.assessed_user_id = $1
+      AND a.tenure_year = ${activeTenure.year}
+      AND a.tenure_phase = ${activeTenure.phase}
       AND a.status IN ('mcq_submitted', 'completed')
     ORDER BY COALESCE(a.evaluated_at, a.submitted_at, a.created_at) DESC;
   `;
@@ -1013,7 +1045,9 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
     WHERE r.name = $1 AND p.status = 'active' ${scopeCondition}
   `;
 
-  // 2. Assessment stats (aggregating the latest active/non-expired assessment per profile)
+  const activeTenure = getActiveTenure();
+
+  // 2. Assessment stats (aggregating the latest assessment in the active tenure per profile)
   const assessmentStatsQuery = `
     SELECT
       COUNT(DISTINCT latest_assessment.id) FILTER (WHERE latest_assessment.status IN ('created', 'mcq_access_sent', 'mcq_pending'))::int as active_exams,
@@ -1027,23 +1061,15 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
       SELECT a.id, a.status, a.percentage, a.approval_status, a.created_at
       FROM assessments a
       WHERE a.assessed_user_id = p.id
-        AND (
-          a.status != 'completed' OR a.approval_status != 'approved' OR
-          COALESCE(a.approved_at, a.created_at) >= NOW() - CASE 
-            WHEN a.assessment_cycle ILIKE '%monthly%' THEN INTERVAL '30 days'
-            WHEN a.assessment_cycle ILIKE '%quarterly%' THEN INTERVAL '90 days'
-            WHEN a.assessment_cycle ILIKE '%half yearly%' THEN INTERVAL '180 days'
-            WHEN a.assessment_cycle ILIKE '%annual%' THEN INTERVAL '365 days'
-            ELSE INTERVAL '30 days'
-          END
-        )
+        AND a.tenure_year = ${activeTenure.year}
+        AND a.tenure_phase = ${activeTenure.phase}
       ORDER BY a.created_at DESC
       LIMIT 1
     ) latest_assessment ON true
     WHERE r.name = $1 AND p.status = 'active' ${scopeCondition}
   `;
 
-  // 3. Status breakdown stats (dynamic based on latest active/non-expired assessment)
+  // 3. Status breakdown stats (dynamic based on latest assessment in active tenure)
   const statusBreakdownQuery = `
     SELECT
       COUNT(p.id) FILTER (WHERE latest_assessment.id IS NULL OR latest_assessment.status = 'cancelled')::int as not_started,
@@ -1057,16 +1083,8 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
       SELECT a.id, a.status
       FROM assessments a
       WHERE a.assessed_user_id = p.id
-        AND (
-          a.status != 'completed' OR a.approval_status != 'approved' OR
-          COALESCE(a.approved_at, a.created_at) >= NOW() - CASE 
-            WHEN a.assessment_cycle ILIKE '%monthly%' THEN INTERVAL '30 days'
-            WHEN a.assessment_cycle ILIKE '%quarterly%' THEN INTERVAL '90 days'
-            WHEN a.assessment_cycle ILIKE '%half yearly%' THEN INTERVAL '180 days'
-            WHEN a.assessment_cycle ILIKE '%annual%' THEN INTERVAL '365 days'
-            ELSE INTERVAL '30 days'
-          END
-        )
+        AND a.tenure_year = ${activeTenure.year}
+        AND a.tenure_phase = ${activeTenure.phase}
       ORDER BY a.created_at DESC
       LIMIT 1
     ) latest_assessment ON true
@@ -1349,16 +1367,8 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
              a.assessment_cycle, a.assessment_type, a.scheduled_date, a.due_date, a.instructions_remarks, a.cancellation_reason
       FROM assessments a
       WHERE a.assessed_user_id = p.id
-        AND (
-          a.status != 'completed' OR a.approval_status != 'approved' OR
-          COALESCE(a.approved_at, a.created_at) >= NOW() - CASE 
-            WHEN a.assessment_cycle ILIKE '%monthly%' THEN INTERVAL '30 days'
-            WHEN a.assessment_cycle ILIKE '%quarterly%' THEN INTERVAL '90 days'
-            WHEN a.assessment_cycle ILIKE '%half yearly%' THEN INTERVAL '180 days'
-            WHEN a.assessment_cycle ILIKE '%annual%' THEN INTERVAL '365 days'
-            ELSE INTERVAL '30 days'
-          END
-        )
+        AND a.tenure_year = ${getActiveTenure().year}
+        AND a.tenure_phase = ${getActiveTenure().phase}
       ORDER BY a.created_at DESC
       LIMIT 1
     ) latest_assessment ON true
@@ -1381,16 +1391,8 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
              a.assessment_cycle, a.assessment_type, a.scheduled_date, a.due_date, a.instructions_remarks, a.cancellation_reason
       FROM assessments a
       WHERE a.assessed_user_id = p.id
-        AND (
-          a.status != 'completed' OR a.approval_status != 'approved' OR
-          COALESCE(a.approved_at, a.created_at) >= NOW() - CASE 
-            WHEN a.assessment_cycle ILIKE '%monthly%' THEN INTERVAL '30 days'
-            WHEN a.assessment_cycle ILIKE '%quarterly%' THEN INTERVAL '90 days'
-            WHEN a.assessment_cycle ILIKE '%half yearly%' THEN INTERVAL '180 days'
-            WHEN a.assessment_cycle ILIKE '%annual%' THEN INTERVAL '365 days'
-            ELSE INTERVAL '30 days'
-          END
-        )
+        AND a.tenure_year = ${getActiveTenure().year}
+        AND a.tenure_phase = ${getActiveTenure().phase}
       ORDER BY a.created_at DESC
       LIMIT 1
     ) latest_assessment ON true
