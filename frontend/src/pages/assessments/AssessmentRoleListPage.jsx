@@ -127,7 +127,7 @@ const AssessmentRoleListPage = () => {
           'HRMS ID': row.hrms_id,
           'Designation': cleanDesignationText(row.designation),
           'Station': `${row.station_name || ''} (${row.station_code || ''})`,
-          'Safety Category': row.category_code ? `Category ${row.category_code}` : 'Not Categorized',
+          'Safety Category': row.category_code && (row.has_completed_assessment || row.assessment_status === 'completed') ? `Category ${row.category_code}` : 'Not Categorized',
           'Latest Score': latestScoreText,
           'Assessment Status': statusText,
           'Approval Status': approvalText

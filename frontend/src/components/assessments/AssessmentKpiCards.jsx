@@ -1,8 +1,14 @@
 import React from 'react';
-import { Users, FileClock, ShieldAlert, BadgeCheck } from 'lucide-react';
+import { Users, CheckCircle2, FileClock, BadgeCheck } from 'lucide-react';
 
 export const AssessmentKpiCards = ({ stats }) => {
-  const { totalStaff = 0, activeExams = 0, pendingEvaluations = 0, completedAssessments = 0, averageScore = 0 } = stats || {};
+  const {
+    totalStaff = 0,
+    completedAssessments = 0,
+    averageScore = 0,
+  } = stats || {};
+
+  const pendingCount = Math.max(0, Number(totalStaff) - Number(completedAssessments));
 
   return (
     <div className="assessment-kpi-grid">
@@ -11,8 +17,18 @@ export const AssessmentKpiCards = ({ stats }) => {
           <Users size={20} />
         </div>
         <div className="kpi-content">
-          <span className="kpi-title">Scoped Staff</span>
+          <span className="kpi-title">Total Staff</span>
           <span className="kpi-value">{totalStaff}</span>
+        </div>
+      </div>
+
+      <div className="assessment-kpi-card">
+        <div className="kpi-icon-container text-emerald-500">
+          <CheckCircle2 size={20} />
+        </div>
+        <div className="kpi-content">
+          <span className="kpi-title">Completed</span>
+          <span className="kpi-value">{completedAssessments}</span>
         </div>
       </div>
 
@@ -21,23 +37,13 @@ export const AssessmentKpiCards = ({ stats }) => {
           <FileClock size={20} />
         </div>
         <div className="kpi-content">
-          <span className="kpi-title">MCQ Exam Active</span>
-          <span className="kpi-value">{activeExams}</span>
+          <span className="kpi-title">Pending</span>
+          <span className="kpi-value">{pendingCount}</span>
         </div>
       </div>
 
       <div className="assessment-kpi-card">
-        <div className="kpi-icon-container text-purple-400">
-          <ShieldAlert size={20} />
-        </div>
-        <div className="kpi-content">
-          <span className="kpi-title">Pending Evaluation</span>
-          <span className="kpi-value">{pendingEvaluations}</span>
-        </div>
-      </div>
-
-      <div className="assessment-kpi-card">
-        <div className="kpi-icon-container text-emerald-400">
+        <div className="kpi-icon-container text-blue-500">
           <BadgeCheck size={20} />
         </div>
         <div className="kpi-content">

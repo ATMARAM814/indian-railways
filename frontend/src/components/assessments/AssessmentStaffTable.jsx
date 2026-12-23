@@ -230,7 +230,7 @@ export const AssessmentStaffTable = ({
                     <div className="text-xs text-slate-500" style={{ fontSize: '12px', color: '#64748B' }}>{row.station_name}</div>
                   </td>
                   <td style={{ textAlign: 'center', verticalAlign: 'middle', padding: '12px 16px' }}>
-                    {row.category_code ? (
+                    {row.category_code && (row.has_completed_assessment || row.assessment_status === 'completed') ? (
                       <span className={`category-tag cat-${row.category_code}`}>
                         Category {row.category_code}
                       </span>

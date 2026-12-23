@@ -57,16 +57,16 @@ export const AssessmentRoleCard = ({ stats }) => {
             <span className="stat-value">{totalStaff}</span>
           </div>
           <div className="stat-item">
-            <span className="stat-label">Active MCQ</span>
-            <span className="stat-value">{activeExams}</span>
+            <span className="stat-label">Completed</span>
+            <span className="stat-value">{completedAssessments}</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-label">Pending</span>
+            <span className="stat-value">{Math.max(0, Number(totalStaff || 0) - Number(completedAssessments || 0))}</span>
           </div>
           <div className="stat-item">
             <span className="stat-label">Pending Eval</span>
             <span className="stat-value">{pendingEvaluations}</span>
-          </div>
-          <div className="stat-item">
-            <span className="stat-label">Completed</span>
-            <span className="stat-value">{completedAssessments}</span>
           </div>
         </div>
 

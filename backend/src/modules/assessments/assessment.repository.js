@@ -1061,6 +1061,7 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
       SELECT a.id, a.status, a.percentage, a.approval_status, a.created_at
       FROM assessments a
       WHERE a.assessed_user_id = p.id
+        AND a.status != 'cancelled'
         AND a.tenure_year = ${activeTenure.year}
         AND a.tenure_phase = ${activeTenure.phase}
       ORDER BY a.created_at DESC
@@ -1069,10 +1070,10 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
     WHERE r.name = $1 AND p.status = 'active' ${scopeCondition}
   `;
 
-  // 3. Status breakdown stats (dynamic based on latest assessment in active tenure)
+  // 3. Status breakdown stats (dynamic based on latest non-cancelled assessment in active tenure)
   const statusBreakdownQuery = `
     SELECT
-      COUNT(p.id) FILTER (WHERE latest_assessment.id IS NULL OR latest_assessment.status = 'cancelled')::int as not_started,
+      COUNT(p.id) FILTER (WHERE latest_assessment.id IS NULL)::int as not_started,
       COUNT(p.id) FILTER (WHERE latest_assessment.status IN ('created', 'mcq_access_sent', 'mcq_pending'))::int as in_progress,
       COUNT(p.id) FILTER (WHERE latest_assessment.status = 'mcq_submitted')::int as pending,
       COUNT(p.id) FILTER (WHERE latest_assessment.status = 'completed')::int as completed
@@ -1083,6 +1084,7 @@ async function getRoleStatsForAssessor(assessorId, assessorRole, roleCode) {
       SELECT a.id, a.status
       FROM assessments a
       WHERE a.assessed_user_id = p.id
+        AND a.status != 'cancelled'
         AND a.tenure_year = ${activeTenure.year}
         AND a.tenure_phase = ${activeTenure.phase}
       ORDER BY a.created_at DESC
@@ -1355,18 +1357,34 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
       latest_assessment.scheduled_date,
       latest_assessment.due_date,
       latest_assessment.instructions_remarks,
-      latest_assessment.cancellation_reason
+      latest_assessment.cancellation_reason,
+      EXISTS (
+        SELECT 1 FROM assessments a_comp
+        WHERE a_comp.assessed_user_id = p.id
+          AND a_comp.status = 'completed'
+          AND a_comp.approval_status = 'approved'
+          AND a_comp.tenure_year = ${getActiveTenure().year}
+          AND a_comp.tenure_phase = ${getActiveTenure().phase}
+      ) as has_completed_assessment
     FROM profiles p
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
     LEFT JOIN stations s ON s.id = ssp.station_id
-    LEFT JOIN employee_categories ec ON ec.profile_id = p.id AND ec.tenure_year = ${getActiveTenure().year} AND ec.tenure_phase = ${getActiveTenure().phase}
+    LEFT JOIN LATERAL (
+      SELECT category_id FROM employee_categories ec_inner
+      WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getActiveTenure().year}
+        AND ec_inner.tenure_phase = ${getActiveTenure().phase}
+      ORDER BY ec_inner.created_at DESC
+      LIMIT 1
+    ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     LEFT JOIN LATERAL (
       SELECT a.id, a.status, a.approval_status, a.total_score, a.percentage, a.created_at, a.evaluated_at,
              a.assessment_cycle, a.assessment_type, a.scheduled_date, a.due_date, a.instructions_remarks, a.cancellation_reason
       FROM assessments a
       WHERE a.assessed_user_id = p.id
+        AND a.status != 'cancelled'
         AND a.tenure_year = ${getActiveTenure().year}
         AND a.tenure_phase = ${getActiveTenure().phase}
       ORDER BY a.created_at DESC
@@ -1384,13 +1402,21 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
     LEFT JOIN stations s ON s.id = ssp.station_id
-    LEFT JOIN employee_categories ec ON ec.profile_id = p.id AND ec.tenure_year = ${getActiveTenure().year} AND ec.tenure_phase = ${getActiveTenure().phase}
+    LEFT JOIN LATERAL (
+      SELECT category_id FROM employee_categories ec_inner
+      WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getActiveTenure().year}
+        AND ec_inner.tenure_phase = ${getActiveTenure().phase}
+      ORDER BY ec_inner.created_at DESC
+      LIMIT 1
+    ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     LEFT JOIN LATERAL (
       SELECT a.id, a.status, a.approval_status, a.total_score, a.percentage, a.created_at, a.evaluated_at,
              a.assessment_cycle, a.assessment_type, a.scheduled_date, a.due_date, a.instructions_remarks, a.cancellation_reason
       FROM assessments a
       WHERE a.assessed_user_id = p.id
+        AND a.status != 'cancelled'
         AND a.tenure_year = ${getActiveTenure().year}
         AND a.tenure_phase = ${getActiveTenure().phase}
       ORDER BY a.created_at DESC
