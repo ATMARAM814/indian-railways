@@ -48,15 +48,16 @@ const TiApprovalsPage = () => {
         }
     };
 
-    // Calculate overall division totals
+    // Calculate overall division totals (including TIs in totalEmployees, excluding AOM & SUPER_ADMIN)
     const totals = useMemo(() => {
+        const tiCount = data.length;
         return data.reduce((acc, curr) => {
             acc.totalStaff += Number(curr.totalEmployees) || 0;
             acc.completed += Number(curr.completedAssessments) || 0;
             acc.evalPending += Number(curr.pendingAssessments) || 0;
             acc.approvalPending += Number(curr.approvalPending) || 0;
             return acc;
-        }, { totalStaff: 0, completed: 0, evalPending: 0, approvalPending: 0 });
+        }, { totalStaff: tiCount, completed: 0, evalPending: 0, approvalPending: 0 });
     }, [data]);
 
     // Filter by search query
@@ -177,8 +178,8 @@ const TiApprovalsPage = () => {
                         </div>
                     </div>
 
-                    {/* Card 2: Total Monitored Workforce */}
-                    <div onClick={() => navigate('/reports')} title="Click to view all monitored staff in Reports" style={{ cursor: 'pointer',
+                    {/* Card 2: Total Employees (Including TIs) */}
+                    <div onClick={() => navigate('/reports')} title="Total active employees including Traffic Inspectors (excluding AOM & Super Admin)" style={{ cursor: 'pointer',
                         backgroundColor: '#FFFFFF',
                         border: '1px solid #D7E3EF',
                         borderRadius: '12px',
@@ -190,7 +191,7 @@ const TiApprovalsPage = () => {
                     }}>
                         <div>
                             <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '4px' }}>
-                                Total Monitored Staff
+                                Total Employees (Incl. TIs)
                             </span>
                             <span style={{ fontSize: '22px', fontWeight: 800, color: '#0F172A' }}>
                                 {totals.totalStaff}
