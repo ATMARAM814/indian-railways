@@ -30,7 +30,16 @@ const Sidebar = ({ isOpen, onClose }) => {
   const [isQuestionBankOpen, setIsQuestionBankOpen] = useState(
     window.location.pathname.startsWith('/admin/question-bank') || window.location.pathname === '/question-bank'
   );
-  const [presence, setPresence] = useState(null);
+  const presenceCacheKey = user?.id ? `workforce-presence-${user.id}` : null;
+  const [presence, setPresence] = useState(() => {
+    if (!presenceCacheKey) return null;
+    try {
+      const cached = sessionStorage.getItem(presenceCacheKey);
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     if (user) {
@@ -38,11 +47,18 @@ const Sidebar = ({ isOpen, onClose }) => {
         .then(res => {
           if (res.success) {
             setPresence(res.data);
+            if (presenceCacheKey) {
+              try {
+                sessionStorage.setItem(presenceCacheKey, JSON.stringify(res.data));
+              } catch {
+                // ignore storage errors
+              }
+            }
           }
         })
         .catch(err => console.error('Failed to load workforce presence', err));
     }
-  }, [user]);
+  }, [user, presenceCacheKey]);
 
   // Restore scroll position on mount
   useEffect(() => {
@@ -122,7 +138,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     } else if (role === 'SS' || ['Cabin Master', 'CABIN MASTER'].includes(role)) {
       main.push({ name: 'My Assessments', path: '/my-assessment', icon: <ClipboardCheck size={18} /> });
       main.push({ name: 'Assessments', path: '/assessments', icon: <ClipboardCheck size={18} /> });
-      if (hasRole('TM')) {
+      if (presence && hasRole('TM')) {
         main.push({ name: 'Approvals', path: '/approvals', icon: <CheckSquare size={18} /> });
       }
       main.push({ name: 'Reports', path: '/reports', icon: <FileText size={18} /> });
