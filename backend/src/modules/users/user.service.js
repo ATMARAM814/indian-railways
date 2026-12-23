@@ -25,6 +25,7 @@ const {
   getEmployeePmeRefStatus,
   countEmployeePmeRefStatus,
   searchEmployeesDb,
+  hasScheduledOrActiveAssessment,
 } = require("./user.repository");
 
 const CREATE_PERMISSIONS = {
@@ -471,6 +472,10 @@ async function updateUserService(
   if (updateData.stationId) {
     const currentPosting = await getCurrentPosting(targetUserId);
     if (!currentPosting || currentPosting.station_id !== updateData.stationId) {
+      const activeExam = await hasScheduledOrActiveAssessment(targetUserId);
+      if (activeExam) {
+        throw new Error("Transfer locked: Cannot change station while this employee has a scheduled or active assessment in progress.");
+      }
       if (currentPosting) {
         await closeCurrentPosting(currentPosting.id);
       }
@@ -679,6 +684,11 @@ async function transferUserService(
 
   if (!allowedRoles.includes(existingUser.role)) {
     throw new Error(`${creatorRole} cannot transfer ${existingUser.role}`);
+  }
+
+  const activeExam = await hasScheduledOrActiveAssessment(targetUserId);
+  if (activeExam) {
+    throw new Error("Transfer locked: This employee has a scheduled or active assessment in progress. Complete or cancel the scheduled exam before transferring.");
   }
 
   const isTargetTi = transferData.newRole === 'TI';

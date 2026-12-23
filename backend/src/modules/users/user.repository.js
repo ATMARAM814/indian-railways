@@ -121,6 +121,14 @@ async function getUsers(filters = {}) {
       s.station_code,
       sc.category_code,
       latest_assessment.percentage,
+      EXISTS (
+        SELECT 1 FROM assessments a_lock
+        WHERE a_lock.assessed_user_id = p.id
+          AND (
+            a_lock.status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted', 'pending_approval')
+            OR (a_lock.status = 'completed' AND a_lock.approval_status = 'pending_approval')
+          )
+      ) as has_active_assessment,
       CASE
         WHEN sc.category_code = 'A' THEN 'LOW'
         WHEN sc.category_code IN ('B','C') THEN 'MEDIUM'
@@ -1033,17 +1041,21 @@ async function getUserProfileDetails(userId) {
       a.approval_status,
       assessor.full_name as assessor_name,
       a.assessed_role_code as assessment_type,
-      sc.category_code,
       CASE
-        WHEN sc.category_code = 'A' THEN 'LOW'
-        WHEN sc.category_code IN ('B','C') THEN 'MEDIUM'
-        WHEN sc.category_code = 'D' THEN 'HIGH'
-        ELSE 'NOT_CATEGORIZED'
-      END as risk_level
+        WHEN a.status = 'completed' THEN
+          CASE
+            WHEN a.alcoholic_status = 'Alcoholic' OR a.percentage <= 25 THEN 'D'
+            WHEN a.mcq_score < 15 OR a.alertness_score < 15 THEN 'C'
+            WHEN a.percentage >= 80 THEN 'A'
+            WHEN a.percentage >= 50 THEN 'B'
+            WHEN a.percentage >= 26 THEN 'C'
+            WHEN a.percentage IS NOT NULL THEN 'D'
+            ELSE NULL
+          END
+        ELSE NULL
+      END as computed_category
     FROM assessments a
     LEFT JOIN profiles assessor ON assessor.id = a.assessor_user_id
-    LEFT JOIN employee_categories ec ON ec.profile_id = a.assessed_user_id
-    LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     WHERE a.assessed_user_id = $1
     ORDER BY a.created_at DESC;
   `;
@@ -1088,8 +1100,8 @@ async function getUserProfileDetails(userId) {
       approvalStatus: h.approval_status,
       assessorName: h.assessor_name || '--',
       assessmentType: h.assessment_type || '--',
-      category: h.category_code || 'N/A',
-      riskLevel: h.risk_level || 'NOT_CATEGORIZED'
+      category: h.computed_category || null,
+      riskLevel: h.computed_category === 'A' ? 'LOW' : (h.computed_category === 'B' || h.computed_category === 'C') ? 'MEDIUM' : h.computed_category === 'D' ? 'HIGH' : 'NOT_CATEGORIZED'
     }))
   };
 }
@@ -1671,6 +1683,21 @@ async function searchEmployeesDb(searchTerm) {
   return result.rows;
 }
 
+async function hasScheduledOrActiveAssessment(userId) {
+  const res = await pool.query(
+    `SELECT id, status, approval_status
+     FROM assessments
+     WHERE assessed_user_id = $1
+       AND (
+         status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted', 'pending_approval')
+         OR (status = 'completed' AND approval_status = 'pending_approval')
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  return res.rows[0] || null;
+}
+
 module.exports = {
   getRoleByName,
   findUserByHrmsId,
@@ -1695,4 +1722,5 @@ module.exports = {
   getEmployeePmeRefStatus,
   countEmployeePmeRefStatus,
   searchEmployeesDb,
+  hasScheduledOrActiveAssessment,
 };

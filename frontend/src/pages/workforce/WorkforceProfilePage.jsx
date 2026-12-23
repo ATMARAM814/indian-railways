@@ -534,6 +534,7 @@ const WorkforceProfilePage = () => {
                       <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Date</th>
                       <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Role Type</th>
                       <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Score</th>
+                      <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Category</th>
                       <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Assessor</th>
                       <th style={{ padding: '12px 16px', fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Approval</th>
                     </tr>
@@ -556,6 +557,13 @@ const WorkforceProfilePage = () => {
                             </span>
                           ) : (
                             <span style={{ color: '#94A3B8' }}>Results pending</span>
+                          )}
+                        </td>
+                        <td style={{ padding: '14px 16px' }}>
+                          {hist.status !== 'cancelled' && hist.approvalStatus === 'approved' && hist.category && hist.category !== 'N/A' ? (
+                            renderCategoryBadge(hist.category)
+                          ) : (
+                            <span style={{ color: '#94A3B8', fontWeight: 500 }}>—</span>
                           )}
                         </td>
                         <td style={{ padding: '14px 16px', fontSize: '13px', color: '#475569' }}>
@@ -586,7 +594,7 @@ const WorkforceProfilePage = () => {
                     ))}
                     {(!profile.history || profile.history.length === 0) && (
                       <tr>
-                        <td colSpan={5} style={{ textAlign: 'center', color: '#94A3B8', padding: '32px', fontSize: '13px' }}>
+                        <td colSpan={6} style={{ textAlign: 'center', color: '#94A3B8', padding: '32px', fontSize: '13px' }}>
                           No historical assessment records.
                         </td>
                       </tr>

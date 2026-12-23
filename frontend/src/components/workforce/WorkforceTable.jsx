@@ -209,24 +209,26 @@ const WorkforceTable = ({
                       <Edit2 size={14} />
                     </button>
 
-                    {/* Transfer - Gold */}
+                    {/* Transfer - Gold (Locked if exam/assessment scheduled or active) */}
                     <button
-                      title="Transfer User"
-                      onClick={() => onTransfer(item)}
+                      title={item.has_active_assessment ? 'Transfer Locked: Exam/assessment is currently scheduled or in progress' : 'Transfer User'}
+                      disabled={Boolean(item.has_active_assessment)}
+                      onClick={() => !item.has_active_assessment && onTransfer(item)}
                       style={{
                         padding: '6px 10px',
                         borderRadius: '6px',
-                        backgroundColor: '#FEF3C7',
-                        border: '1px solid #FDE68A',
-                        color: '#D97706',
-                        cursor: 'pointer',
+                        backgroundColor: item.has_active_assessment ? '#F1F5F9' : '#FEF3C7',
+                        border: item.has_active_assessment ? '1px solid #CBD5E1' : '1px solid #FDE68A',
+                        color: item.has_active_assessment ? '#94A3B8' : '#D97706',
+                        cursor: item.has_active_assessment ? 'not-allowed' : 'pointer',
+                        opacity: item.has_active_assessment ? 0.6 : 1,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         transition: 'all 0.2s'
                       }}
-                      onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#FDE68A'; }}
-                      onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#FEF3C7'; }}
+                      onMouseOver={(e) => { if (!item.has_active_assessment) e.currentTarget.style.backgroundColor = '#FDE68A'; }}
+                      onMouseOut={(e) => { if (!item.has_active_assessment) e.currentTarget.style.backgroundColor = '#FEF3C7'; }}
                     >
                       <ArrowLeftRight size={14} />
                     </button>
