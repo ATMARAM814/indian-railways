@@ -450,8 +450,6 @@ export const AssessmentStaffTable = ({
                         <option value="Monthly Assessment">Monthly Assessment</option>
                         <option value="Quarterly Assessment">Quarterly Assessment</option>
                         <option value="Half Yearly Assessment">Half Yearly Assessment</option>
-                        <option value="Special Safety Review">Special Safety Review</option>
-                        <option value="Post Transfer Assessment">Post Transfer Assessment</option>
                       </select>
                     </div>
 
