@@ -1434,9 +1434,25 @@ async function getSuperAdminHighRiskStaff(filters) {
   const { fromDate, toDate, stationId, stationName, roleCode, category, riskLevel, search, page = 1, limit = 10, userId, role } = filters;
 
   let aomDivisionId = null;
+  let tiStationIds = null;
   if (role === 'AOM' && userId) {
     aomDivisionId = await getAomDivision(userId);
     if (!aomDivisionId) {
+      return {
+        records: [],
+        total: 0,
+        stationCounts: [],
+        kpis: {
+          totalHighRiskStaff: 0,
+          highRiskStations: 0,
+          highestRiskStation: '--',
+          averageDivisionRisk: 'LOW'
+        }
+      };
+    }
+  } else if (role === 'TI' && userId) {
+    tiStationIds = await getTiStations(userId);
+    if (!tiStationIds || tiStationIds.length === 0) {
       return {
         records: [],
         total: 0,
@@ -1473,6 +1489,11 @@ async function getSuperAdminHighRiskStaff(filters) {
     paramCount++;
     query += ` AND s.division_id = $${paramCount}`;
     params.push(aomDivisionId);
+  }
+  if (tiStationIds) {
+    paramCount++;
+    query += ` AND s.id = ANY($${paramCount}::uuid[]) AND r.name != 'TM'`;
+    params.push(tiStationIds);
   }
 
   if (fromDate) {
@@ -1598,6 +1619,9 @@ async function getSuperAdminHighRiskStaff(filters) {
     chartQuery += ` AND r.name = $${chartParamCount}`;
     chartParams.push(roleCode);
   }
+  if (tiStationIds) {
+    chartQuery += ` AND r.name != 'TM'`;
+  }
 
   chartQuery += `
       )::int as count
@@ -1619,6 +1643,11 @@ async function getSuperAdminHighRiskStaff(filters) {
     chartParamCount++;
     chartQuery += ` AND s.division_id = $${chartParamCount}`;
     chartParams.push(aomDivisionId);
+  }
+  if (tiStationIds) {
+    chartParamCount++;
+    chartQuery += ` AND s.id = ANY($${chartParamCount}::uuid[])`;
+    chartParams.push(tiStationIds);
   }
 
   if (stationId) {

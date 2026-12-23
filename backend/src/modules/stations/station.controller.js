@@ -164,7 +164,7 @@ async function getStationIntelligenceController(req, res) {
 
 async function createStationController(req, res) {
   try {
-    if (!["TI", "AOM", "SUPER_ADMIN"].includes(req.user.role)) {
+    if (!["AOM", "SUPER_ADMIN"].includes(req.user.role)) {
       return res.status(403).json({
         success: false,
         message: "Access Denied: Unauthorized role to create stations."
@@ -222,7 +222,7 @@ async function updateStationController(req, res) {
   try {
     const { stationId } = req.params;
 
-    if (!["TI", "AOM", "SUPER_ADMIN"].includes(req.user.role)) {
+    if (!["AOM", "SUPER_ADMIN"].includes(req.user.role)) {
       return res.status(403).json({
         success: false,
         message: "Access Denied: Unauthorized role to update stations."

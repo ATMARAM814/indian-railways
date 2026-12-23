@@ -4,16 +4,13 @@ import { useAuth } from '../../context/AuthContext';
 import { useTenure } from '../../context/TenureContext';
 import TenureSelector from '../../components/dashboard/TenureSelector';
 import { useNavigate } from 'react-router-dom';
-import { getTiDashboardData, getDashboardCategoryCandidates } from '../../api/dashboardApi';
+import { getTiDashboardData, getSuperAdminHighRiskStaff, getDashboardCategoryCandidates } from '../../api/dashboardApi';
 import HighRiskWatchlist from '../../components/stations/HighRiskWatchlist';
 import { 
   mapRoleDistribution, 
   mapCategoryDistribution, 
   mapSafetyCompliance,
-  mapStationProgress,
-  mapStationAvgScore,
-  mapAssessmentPipeline,
-  mapScoreSafetyTrend
+  mapStationAvgScore
 } from '../../utils/dashboardMappers';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
@@ -22,19 +19,8 @@ import LoadingState from '../../components/dashboard/LoadingState';
 import ErrorState from '../../components/dashboard/ErrorState';
 import BarChartCard from '../../components/charts/BarChartCard';
 import DonutChartCard from '../../components/charts/DonutChartCard';
-import LineChartCard from '../../components/charts/LineChartCard';
 import { getWorkforceDetails } from '../../services/workforce.service';
 import DrillDownChartModal from '../../components/dashboard/DrillDownChartModal';
-import { 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend 
-} from 'recharts';
 import { 
   Building2, 
   ShieldAlert,
@@ -59,6 +45,7 @@ const TIDashboard = () => {
   const [error, setError] = useState(null);
   const [isDrillDownOpen, setIsDrillDownOpen] = useState(false);
   const [drillDownType, setDrillDownType] = useState(null);
+  const [highRiskStaffData, setHighRiskStaffData] = useState([]);
   const [categoryCWatchlist, setCategoryCWatchlist] = useState([]);
   const [categoryDWatchlist, setCategoryDWatchlist] = useState([]);
 
@@ -79,24 +66,23 @@ const TIDashboard = () => {
     try {
       const fetches = [
         getTiDashboardData(),
+        getSuperAdminHighRiskStaff({ limit: 1 }),
         getDashboardCategoryCandidates({ category: 'C', limit: 5 }),
         getDashboardCategoryCandidates({ category: 'D', limit: 5 })
       ];
       if (user?.id) {
         fetches.push(getWorkforceDetails(user.id).catch(err => { console.error(err); return { success: false }; }));
       }
-      const [res, catCRes, catDRes, profileRes] = await Promise.all(fetches);
+      const [res, highRiskRes, catCRes, catDRes, profileRes] = await Promise.all(fetches);
 
       if (res.success) {
         setData(res.data);
-        console.log(`[FRONTEND UI TIDashboard] Logged-in TI HRMS ID: ${user?.hrmsId || user?.hrms_id || 'N/A'}`);
-        console.log(`[FRONTEND UI TIDashboard] Profile ID being used: ${user?.id || user?.userId || 'N/A'}`);
-        
-        // Log station details from response
-        const stationCodesReturned = res.data.graphs?.stationWiseEvaluationProgress?.map(s => s.stationCode) || [];
-        console.log(`[FRONTEND UI TIDashboard] Stations returned by API (Codes):`, stationCodesReturned);
       } else {
         throw new Error(res.message || 'Failed to fetch dashboard data');
+      }
+
+      if (highRiskRes.success) {
+        setHighRiskStaffData(highRiskRes.data.stationCounts || []);
       }
 
       if (catCRes.success) {
@@ -129,6 +115,8 @@ const TIDashboard = () => {
     fetchDashboardData();
   }, [tenureVersion]);
 
+  const safeArray = (arr) => (Array.isArray(arr) ? arr : []);
+
   if (loading) {
     return (
       <DashboardLayout>
@@ -151,11 +139,7 @@ const TIDashboard = () => {
   const graphs = data?.graphs || {};
 
   // Formatted data
-  const stationProgress = mapStationProgress(graphs.stationWiseEvaluationProgress).slice(0, 8);
   const stationAvgScore = mapStationAvgScore(graphs.stationWiseAverageScore).slice(0, 8);
-  
-  console.log(`[FRONTEND UI TIDashboard] Rendered station progress codes:`, stationProgress.map(s => s.stationCode));
-  console.log(`[FRONTEND UI TIDashboard] Rendered station avg score codes:`, stationAvgScore.map(s => s.stationCode));
 
   const userGraphRoleMap = {
     'PM': 'PM', 'POINTSMAN': 'PM',
@@ -181,9 +165,14 @@ const TIDashboard = () => {
     return valA - valB;
   });
   const categoryDist = mapCategoryDistribution(graphs.categoryDistribution);
-  const pipeline = mapAssessmentPipeline(graphs.assessmentPipeline);
   const safetyCompliance = mapSafetyCompliance(graphs.safetyComplianceAnalytics);
-  const scoreSafetyTrend = mapScoreSafetyTrend(graphs.scoreSafetyTrend);
+
+  const mappedHighRisk = safeArray(highRiskStaffData).map(item => ({
+    stationName: item.stationName || 'Unknown',
+    stationCode: item.stationCode || item.stationName || 'N/A',
+    Count: Number(item.count || 0),
+    fill: '#EF5350'
+  })).slice(0, 8);
 
   // Calculate station performance metrics by joining avg score and category distribution
   const processedStations = mapStationAvgScore(graphs.stationWiseAverageScore).map(s => {
@@ -205,13 +194,7 @@ const TIDashboard = () => {
     };
   });
 
-  // Top 3 Performing Stations
-  const topStations = [...processedStations]
-    .filter(s => s.avgScore > 0)
-    .sort((a, b) => b.avgScore - a.avgScore)
-    .slice(0, 3);
-
-  // Stations Needing Attention (3)
+  // Stations Needing Attention (5)
   const needingAttention = [...processedStations]
     .filter(s => s.safetyPercent < 90 || s.highRiskCount > 0)
     .sort((a, b) => {
@@ -223,7 +206,7 @@ const TIDashboard = () => {
       }
       return a.avgScore - b.avgScore;
     })
-    .slice(0, 3);
+    .slice(0, 5);
 
   const renderStationTable = (stationsList, type) => {
     return (
@@ -368,73 +351,7 @@ const TIDashboard = () => {
         </div>
 
 
-        {/* First Screenshot: Progress and Average Score */}
-        <div className="charts-grid">
-          <BarChartCard 
-            title="Station-wise Evaluation Progress"
-            subtitle="Completed and pending assessments in your section"
-            data={stationProgress}
-            xKey="stationCode"
-            bars={[
-              { key: 'Completed', color: '#1B365D', name: 'Completed' },
-              { key: 'Pending', color: '#D69E2E', name: 'Pending' }
-            ]}
-            barSize={12}
-            headerAction={
-              <button 
-                onClick={() => {
-                  setDrillDownType('stationEvaluationProgress');
-                  setIsDrillDownOpen(true);
-                }}
-                style={{
-                  backgroundColor: '#0B2341',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                View Full Screen
-              </button>
-            }
-          />
-
-          <BarChartCard 
-            title="Station-wise Average Score"
-            subtitle="Average performance scores for your stations"
-            data={stationAvgScore}
-            xKey="stationCode"
-            yKey="Score"
-            yKeyName="Average Score"
-            barColor="#2E7D32"
-            barSize={16}
-            headerAction={
-              <button 
-                onClick={() => {
-                  setDrillDownType('stationAverageScore');
-                  setIsDrillDownOpen(true);
-                }}
-                style={{
-                  backgroundColor: '#2E7D32',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                View Full Screen
-              </button>
-            }
-          />
-        </div>
-
-        {/* Grade/Category Distribution */}
+        {/* Row 1: Grade/Category Distribution & High-Risk Staff by Station */}
         <div className="charts-grid">
           <DonutChartCard 
             title="Grade/Category Distribution"
@@ -448,7 +365,39 @@ const TIDashboard = () => {
                   setIsDrillDownOpen(true);
                 }}
                 style={{
-                  backgroundColor: '#0B2341',
+                  backgroundColor: '#0F172A',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                View Full Screen
+              </button>
+            }
+          />
+
+          <BarChartCard
+            title="High-Risk Staff by Station"
+            subtitle="Stations requiring operational attention and monitoring"
+            data={mappedHighRisk}
+            xKey="stationCode"
+            yKey="Count"
+            yKeyName="High-Risk Staff Count"
+            barColor="#EF5350"
+            barSize={32}
+            hideLegend={true}
+            headerAction={
+              <button
+                onClick={() => {
+                  setDrillDownType('highRiskStaff');
+                  setIsDrillDownOpen(true);
+                }}
+                style={{
+                  backgroundColor: '#EF5350',
                   color: '#FFFFFF',
                   border: 'none',
                   borderRadius: '6px',
@@ -464,98 +413,8 @@ const TIDashboard = () => {
           />
         </div>
 
-        {/* Third Screenshot: Section-wide Performance & Safety Trend (Last 6 Months) */}
+        {/* Row 2: Stations Needing Attention (full-width) */}
         <div className="charts-grid charts-grid-full">
-          <LineChartCard 
-            title="Section-wide Performance & Safety Trend (Last 6 Months)"
-            subtitle="Average assessment scores and safety compliance percentage in your section"
-            data={scoreSafetyTrend}
-            xKey="month"
-            lines={[
-              { key: 'Avg Score', color: '#0B2341', name: 'Avg Score' },
-              { key: 'Safety %', color: '#16A34A', name: 'Safety Compliance%', strokeDasharray: '5 5', dot: { r: 4, stroke: '#16A34A', fill: '#16A34A' } }
-            ]}
-          />
-        </div>
-
-        {/* Fourth Screenshot: Assessment Pipeline */}
-        <div className="charts-grid charts-grid-full">
-          <ChartCard 
-            title="Assessment Pipeline"
-            subtitle="Section-wide pipeline status and trend"
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: '24px' }}>
-              {/* Pipeline KPI Cards Grid */}
-              <div 
-                style={{ 
-                  display: 'grid', 
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', 
-                  gap: '16px',
-                  width: '100%'
-                }}
-              >
-                <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#1B365D' }}></span>
-                    <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Approved</span>
-                  </div>
-                  <span style={{ fontSize: '20px', fontWeight: 700, color: '#0B2341', marginLeft: '14px' }}>{pipeline.summary?.approved ?? 0}</span>
-                </div>
-                
-                <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2563EB' }}></span>
-                    <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Pending</span>
-                  </div>
-                  <span style={{ fontSize: '20px', fontWeight: 700, color: '#0B2341', marginLeft: '14px' }}>{pipeline.summary?.pending ?? 0}</span>
-                </div>
-
-                <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C53030' }}></span>
-                    <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Rejected</span>
-                  </div>
-                  <span style={{ fontSize: '20px', fontWeight: 700, color: '#0B2341', marginLeft: '14px' }}>{pipeline.summary?.rejected ?? 0}</span>
-                </div>
-
-                <div style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#64748B' }}></span>
-                    <span style={{ fontSize: '10.5px', color: '#64748B', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase' }}>Overdue</span>
-                  </div>
-                  <span style={{ fontSize: '20px', fontWeight: 700, color: '#0B2341', marginLeft: '14px' }}>{pipeline.summary?.overdue ?? 0}</span>
-                </div>
-              </div>
-
-              {/* Grouped Bar Chart */}
-              <ResponsiveContainer width="100%" height={320}>
-                <BarChart data={pipeline.monthly} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} key={JSON.stringify(pipeline.monthly)}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} dy={10} interval={0} />
-                  <YAxis domain={[0, 100]} stroke="#64748B" fontSize={11} tickLine={false} axisLine={false} dx={-5} allowDecimals={false} />
-                  <Tooltip />
-                  <Legend verticalAlign="bottom" height={55} iconType="circle" iconSize={8} />
-                  <Bar dataKey="Approved" fill="#1B365D" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={true} animationBegin={0} animationDuration={1200} animationEasing="ease-out" />
-                  <Bar dataKey="Pending" fill="#2563EB" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={true} animationBegin={0} animationDuration={1200} animationEasing="ease-out" />
-                  <Bar dataKey="Rejected" fill="#C53030" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={true} animationBegin={0} animationDuration={1200} animationEasing="ease-out" />
-                  <Bar dataKey="Overdue" fill="#64748B" barSize={10} radius={[2, 2, 0, 0]} isAnimationActive={true} animationBegin={0} animationDuration={1200} animationEasing="ease-out" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </ChartCard>
-        </div>
-
-        {/* Top Performing Stations & Stations Needing Attention */}
-        <div className="charts-grid" style={{ marginTop: '24px' }}>
-          <ChartCard 
-            title="Top Performing Stations"
-            subtitle="Highest average assessment score in your section"
-            style={{ minHeight: 'auto' }}
-            bodyStyle={{ display: 'block', minHeight: 'auto' }}
-          >
-            {renderStationTable(topStations, 'performance')}
-          </ChartCard>
-
           <ChartCard 
             title="Stations Needing Attention"
             subtitle="Stations requiring immediate safety audit in your section"
@@ -564,7 +423,7 @@ const TIDashboard = () => {
           >
             {renderStationTable(needingAttention, 'attention')}
           </ChartCard>
-      </div>
+        </div>
       </div>
       <DrillDownChartModal 
         isOpen={isDrillDownOpen} 

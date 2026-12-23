@@ -415,14 +415,16 @@ const StationListPage = () => {
                 </button>
 
                 {/* Add New Station */}
-                <button
-                  type="button"
-                  className="btn-open-intel"
-                  style={{ backgroundColor: '#2B5CE6', color: '#FFFFFF', gap: '6px' }}
-                  onClick={openCreateModal}
-                >
-                  <PlusCircle size={16} /> Add New Station
-                </button>
+                {user?.role !== 'TI' && (
+                  <button
+                    type="button"
+                    className="btn-open-intel"
+                    style={{ backgroundColor: '#2B5CE6', color: '#FFFFFF', gap: '6px' }}
+                    onClick={openCreateModal}
+                  >
+                    <PlusCircle size={16} /> Add New Station
+                  </button>
+                )}
               </div>
             </div>
 
@@ -469,32 +471,34 @@ const StationListPage = () => {
                         )}
                       </td>
                       <td className="text-right" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(row)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '6px 12px',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            borderRadius: '6px',
-                            backgroundColor: '#F59E0B',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            lineHeight: '1.2',
-                            transition: 'all 0.15s ease'
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#D97706'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F59E0B'; }}
-                          title="Edit Station Details"
-                        >
-                          <Edit3 size={13} />
-                          <span>Edit</span>
-                        </button>
+                        {user?.role !== 'TI' && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(row)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '6px 12px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              borderRadius: '6px',
+                              backgroundColor: '#F59E0B',
+                              color: '#FFFFFF',
+                              border: 'none',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                              lineHeight: '1.2',
+                              transition: 'all 0.15s ease'
+                            }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#D97706'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F59E0B'; }}
+                            title="Edit Station Details"
+                          >
+                            <Edit3 size={13} />
+                            <span>Edit</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => navigate(`/stations/${row.stationId}`)}
@@ -592,7 +596,7 @@ const StationListPage = () => {
         )}
 
         {/* Create Station Modal */}
-        {isModalOpen && (
+        {user?.role !== 'TI' && isModalOpen && (
           <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
             <div className="staff-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '550px', width: '90%' }}>
               <div className="staff-modal-header">
@@ -822,7 +826,7 @@ const StationListPage = () => {
         )}
 
         {/* Edit Station Modal */}
-        {isEditModalOpen && (
+        {user?.role !== 'TI' && isEditModalOpen && (
           <div className="modal-overlay" onClick={() => setIsEditModalOpen(false)}>
             <div className="staff-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '550px', width: '90%' }}>
               <div className="staff-modal-header">
