@@ -32,7 +32,10 @@ import {
   UserCog,
   ShieldCheck,
   Shield,
-  AlertTriangle
+  AlertTriangle,
+  ClipboardCheck,
+  Clock,
+  Percent
 } from 'lucide-react';
 
 const TIDashboard = () => {
@@ -288,35 +291,36 @@ const TIDashboard = () => {
             trend="Active section personnel"
           />
           <StatCard 
-            title="Pending Approvals"
-            value={summary.pendingApprovals}
-            icon={<Inbox size={20} />}
-            type="warning"
-            trend="Awaiting inspector review"
-            onClick={() => navigate('/approvals?tab=pending')}
-          />
-          <StatCard 
-            title="Completed Approvals"
-            value={summary.completedApprovals}
-            icon={<ThumbsUp size={20} />}
+            title="Assessment Completed"
+            value={summary.completedAssessments || 0}
+            icon={<ClipboardCheck size={20} />}
             type="success"
-            trend="Approved safety audits"
-            onClick={() => navigate('/approvals?tab=completed')}
+            trend="Completed section assessments"
+            onClick={() => navigate('/reports?assessmentStatus=completed')}
           />
           <StatCard 
-            title="TI Overdue"
+            title="Assessment Pending"
+            value={summary.pendingAssessments || 0}
+            icon={<Clock size={20} />}
+            type="warning"
+            trend="Ongoing & pending assessments"
+            onClick={() => navigate('/reports?assessmentStatus=evaluation_pending')}
+          />
+          <StatCard 
+            title="Overdue Staff C and D"
             value={summary.overdueStaff || 0}
-            icon={<AlertTriangle size={20} />}
+            icon={<AlertTriangle size={20} color="#DC2626" />}
             type="danger"
-            trend="Overdue assessments"
+            trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
           />
           <StatCard 
             title="Section Average Score"
-            value={summary.averageSectionScore !== undefined && summary.averageSectionScore !== null ? `${summary.averageSectionScore}%` : '—'}
-            icon={<Award size={20} />}
+            value={summary.averageSectionScore !== undefined && summary.averageSectionScore !== null ? `${summary.averageSectionScore}%` : '0%'}
+            icon={<Percent size={20} />}
             type="normal"
             trend="Overall section performance"
+            clickable={false}
           />
         </div>
         {/* Staff Role Headcount Cards */}

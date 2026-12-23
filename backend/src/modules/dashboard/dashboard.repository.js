@@ -597,6 +597,34 @@ async function getTiSummary(stationIds, profileId) {
           )
       ) as completed_approvals,
       (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        WHERE a.status = 'completed'
+          AND p.status = 'active'
+          AND r.name NOT IN ('TM', 'AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          AND a.assessed_user_id IN (
+            SELECT ssp.profile_id
+            FROM staff_station_postings ssp
+            WHERE ssp.station_id = ANY($1::uuid[]) AND ssp.is_current = true
+          )
+      ) as completed_assessments,
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        WHERE a.status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted')
+          AND p.status = 'active'
+          AND r.name NOT IN ('TM', 'AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          AND a.assessed_user_id IN (
+            SELECT ssp.profile_id
+            FROM staff_station_postings ssp
+            WHERE ssp.station_id = ANY($1::uuid[]) AND ssp.is_current = true
+          )
+      ) as pending_assessments,
+      (
         SELECT COUNT(DISTINCT p.id)::int
         FROM staff_station_postings ssp
         JOIN profiles p ON p.id = ssp.profile_id
@@ -657,7 +685,7 @@ async function getTiRoleDistribution(stationIds) {
     FROM staff_station_postings ssp
     JOIN profiles p ON p.id = ssp.profile_id
     JOIN roles r ON r.id = p.role_id
-    WHERE ssp.station_id = ANY($1::uuid[]) AND ssp.is_current = true AND r.name != 'TM' AND p.status = 'active'
+    WHERE ssp.station_id = ANY($1::uuid[]) AND ssp.is_current = true AND r.name NOT IN ('TM', 'AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin') AND p.status = 'active'
     GROUP BY r.name;
   `;
   const result = await pool.query(query, [stationIds]);
@@ -788,6 +816,36 @@ async function getAomSummary(divisionId) {
           )
       ) as average_division_score,
       (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        WHERE a.status = 'completed'
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          AND a.assessed_user_id IN (
+            SELECT ssp.profile_id
+            FROM staff_station_postings ssp
+            JOIN stations s ON s.id = ssp.station_id
+            WHERE s.division_id = $1 AND ssp.is_current = true
+          )
+      ) as completed_assessments,
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        WHERE a.status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted')
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          AND a.assessed_user_id IN (
+            SELECT ssp.profile_id
+            FROM staff_station_postings ssp
+            JOIN stations s ON s.id = ssp.station_id
+            WHERE s.division_id = $1 AND ssp.is_current = true
+          )
+      ) as pending_assessments,
+      (
         SELECT COUNT(DISTINCT p.id)::int
         FROM staff_station_postings ssp
         JOIN stations s ON s.id = ssp.station_id
@@ -850,7 +908,7 @@ async function getAomRoleDistribution(divisionId) {
     JOIN stations s ON s.id = ssp.station_id
     JOIN profiles p ON p.id = ssp.profile_id
     JOIN roles r ON r.id = p.role_id
-    WHERE s.division_id = $1 AND ssp.is_current = true AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
+    WHERE s.division_id = $1 AND ssp.is_current = true AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
     GROUP BY r.name;
   `;
   const result = await pool.query(query, [divisionId]);
@@ -963,14 +1021,23 @@ async function getSuperAdminSummary() {
         FROM assessments a
         JOIN profiles p ON p.id = a.assessed_user_id
         JOIN roles r ON r.id = p.role_id
-        WHERE a.status = 'completed' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
+        WHERE a.status = 'completed' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
       ) as total_assessments,
       (
         SELECT COUNT(*)::int
         FROM assessments a
         JOIN profiles p ON p.id = a.assessed_user_id
         JOIN roles r ON r.id = p.role_id
-        WHERE (a.status = 'completed' OR a.status = 'evaluated') AND a.approval_status = 'pending_approval' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
+        WHERE a.status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted')
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+      ) as pending_assessments,
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        WHERE (a.status = 'completed' OR a.status = 'evaluated') AND a.approval_status = 'pending_approval' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
       ) as pending_approvals,
       (
         SELECT COUNT(DISTINCT p.id)::int

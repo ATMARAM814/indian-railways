@@ -46,6 +46,8 @@ import {
   UserCog,
   ThumbsUp,
   Inbox,
+  ClipboardCheck,
+  Clock,
   FileText,
   CalendarClock
 } from 'lucide-react';
@@ -284,28 +286,28 @@ const AOMDashboard = () => {
             trend="Active division personnel"
           />
           <StatCard
+            title="Assessment Completed"
+            value={summary.completedAssessments || 0}
+            icon={<ClipboardCheck size={20} />}
+            type="success"
+            trend="Completed division assessments"
+            onClick={() => navigate('/reports?assessmentStatus=completed')}
+          />
+          <StatCard
+            title="Assessment Pending"
+            value={summary.pendingAssessments || 0}
+            icon={<Clock size={20} />}
+            type="warning"
+            trend="Ongoing & pending assessments"
+            onClick={() => navigate('/reports?assessmentStatus=evaluation_pending')}
+          />
+          <StatCard
             title="Overdue Staff C and D"
             value={summary.overdueStaff || 0}
             icon={<AlertTriangle size={20} color="#DC2626" />}
             type="danger"
             trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
-          />
-          <StatCard
-            title="Pending Schedule"
-            value={summary.pendingScheduleCount || 0}
-            icon={<CalendarClock size={20} />}
-            type="warning"
-            trend="Staff not scheduled yet"
-            onClick={() => navigate('/workforce/pending-schedule')}
-          />
-          <StatCard
-            title="TI Wise Status"
-            value="View"
-            icon={<Inbox size={20} />}
-            type="warning"
-            link="/reports/ti-approvals"
-            trend="Evaluation & approval status by TI"
           />
           <StatCard
             title="Division Average Score"

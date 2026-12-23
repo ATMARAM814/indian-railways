@@ -757,6 +757,8 @@ async function getTiDashboardService(profileId) {
     totalSS: summaryData.total_ss || 0,
     pendingApprovals: summaryData.pending_approvals || 0,
     completedApprovals: summaryData.completed_approvals || 0,
+    completedAssessments: summaryData.completed_assessments || 0,
+    pendingAssessments: summaryData.pending_assessments || 0,
     highRiskStaff: summaryData.high_risk_staff || 0,
     overdueStaff: overdueList ? overdueList.length : 0,
     averageSectionScore,
@@ -930,7 +932,8 @@ async function getAomDashboardService(profileId) {
       else if (name === "SHM" || name === "SHUNTING MASTER" || name === "SHUNTING_MASTER") name = "SHM";
       else if (name === "CM" || name === "CABIN MASTER" || name === "CABIN_MASTER") name = "CM";
       else if (name === "SS" || name === "STATION MASTER INCHARGE" || name === "STATION_MASTER_INCHARGE" || name === "SM INCHARGE") name = "SS";
-      else if (name === "AOM") name = "AOM";
+      else if (name === "AOM" || name === "ASSISTANT OPERATIONS MANAGER" || name === "ASSITANT OPERATIONS MANAGER") name = "AOM";
+      else if (name === "SUPER_ADMIN" || name === "SUPER ADMIN" || name === "SA") name = "SUPER_ADMIN";
       roleCounts[name] = (roleCounts[name] || 0) + (r.count || 0);
     });
   }
@@ -947,6 +950,8 @@ async function getAomDashboardService(profileId) {
     totalTI: roleCounts['TI'] || 0,
     pendingApprovals: summaryData.pending_approvals || 0,
     completedApprovals: pipelineData.summary.approved || 0,
+    completedAssessments: summaryData.completed_assessments || 0,
+    pendingAssessments: summaryData.pending_assessments || 0,
     averageDivisionScore: summaryData.average_division_score
       ? Number(summaryData.average_division_score)
       : 0,
@@ -1084,7 +1089,8 @@ async function getSuperAdminDashboardService() {
       else if (name === "SHM" || name === "SHUNTING MASTER" || name === "SHUNTING_MASTER") name = "SHM";
       else if (name === "CM" || name === "CABIN MASTER" || name === "CABIN_MASTER") name = "CM";
       else if (name === "SS" || name === "STATION MASTER INCHARGE" || name === "STATION_MASTER_INCHARGE" || name === "SM INCHARGE") name = "SS";
-      else if (name === "AOM") name = "AOM";
+      else if (name === "AOM" || name === "ASSISTANT OPERATIONS MANAGER" || name === "ASSITANT OPERATIONS MANAGER") name = "AOM";
+      else if (name === "SUPER_ADMIN" || name === "SUPER ADMIN" || name === "SA") name = "SUPER_ADMIN";
       roleCounts[name] = (roleCounts[name] || 0) + (r.count || 0);
     });
   }
@@ -1106,6 +1112,8 @@ async function getSuperAdminDashboardService() {
     totalSS: roleCounts['SS'] || 0,
     totalPM: roleCounts['PM'] || 0,
     totalAssessments: summaryData.total_assessments || 0,
+    completedAssessments: summaryData.total_assessments || 0,
+    pendingAssessments: summaryData.pending_assessments || 0,
     pendingApprovals: summaryData.pending_approvals || 0,
     highRiskStaff: summaryData.high_risk_staff || 0,
     overdueStaff: overdueList ? overdueList.length : 0,
