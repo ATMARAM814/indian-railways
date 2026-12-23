@@ -194,6 +194,17 @@ async function createAssessment({
     );
   }
 
+  // Auto-assign assessment cycle strictly based on candidate's current-tenure category:
+  // New tenure / uncategorized -> Half Yearly Assessment
+  // Category C                 -> Quarterly Assessment
+  // Category D                 -> Monthly Assessment
+  let finalAssessmentCycle = "Half Yearly Assessment";
+  if (currentTenureCat === "C") {
+    finalAssessmentCycle = "Quarterly Assessment";
+  } else if (currentTenureCat === "D") {
+    finalAssessmentCycle = "Monthly Assessment";
+  }
+
   const totalQuestions =
     await countActiveQuestions(assessedRoleCode);
 
@@ -210,7 +221,7 @@ async function createAssessment({
     assessorUserId: finalAssessorUserId,
     assessedRoleCode,
     assessorRoleCode: finalAssessorRoleCode,
-    assessmentCycle,
+    assessmentCycle: finalAssessmentCycle,
     assessmentType,
     scheduledDate,
     dueDate,

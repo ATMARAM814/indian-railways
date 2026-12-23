@@ -79,6 +79,15 @@ export const AssessmentStaffTable = ({
     return 0; // scheduled
   };
 
+  const getAutoAssessmentCycle = (row) => {
+    const isCompletedApprovedInTenure =
+      row?.assessment_status === 'completed' && row?.approval_status === 'approved';
+    const catCode = (row?.category_code || '').toUpperCase();
+    if (isCompletedApprovedInTenure && catCode === 'C') return 'Quarterly Assessment';
+    if (isCompletedApprovedInTenure && catCode === 'D') return 'Monthly Assessment';
+    return 'Half Yearly Assessment';
+  };
+
   // Open scheduling modal
   const handleOpenSchedule = (row) => {
     if (cannotConductSm) {
@@ -86,7 +95,7 @@ export const AssessmentStaffTable = ({
       return;
     }
     setSelectedRow(row);
-    setAssessmentCycle('Monthly Assessment');
+    setAssessmentCycle(getAutoAssessmentCycle(row));
     setAssessmentType('Periodic Assessment');
     setScheduledDate(() => new Date().toISOString().split('T')[0]);
     setDueDate(() => getDefaultDueDate());
@@ -459,16 +468,27 @@ export const AssessmentStaffTable = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <div className="modal-inputs-grid">
                     <div>
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Assessment Cycle *</label>
-                      <select
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>Assessment Cycle (Auto-Set)</label>
+                      <input
+                        type="text"
                         value={assessmentCycle}
-                        onChange={(e) => setAssessmentCycle(e.target.value)}
-                        style={{ width: '100%', height: '40px', padding: '0 12px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '14px' }}
-                      >
-                        <option value="Monthly Assessment">Monthly Assessment</option>
-                        <option value="Quarterly Assessment">Quarterly Assessment</option>
-                        <option value="Half Yearly Assessment">Half Yearly Assessment</option>
-                      </select>
+                        readOnly
+                        style={{
+                          width: '100%',
+                          height: '40px',
+                          padding: '0 12px',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          fontWeight: 600,
+                          color: '#0B2341',
+                          backgroundColor: '#F1F5F9',
+                          cursor: 'not-allowed',
+                        }}
+                      />
+                      <div style={{ fontSize: '11px', color: '#64748B', marginTop: '4px' }}>
+                        Auto-set by tenure category: Half Yearly (New / Cat A–B) · Quarterly (Cat C) · Monthly (Cat D)
+                      </div>
                     </div>
 
                     <div>
