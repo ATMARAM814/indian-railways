@@ -22,6 +22,7 @@ const {
   getTiAssessmentStats,
   getOverdueStaff,
   getPendingScheduleStaff,
+  getEmployeeAssessmentOverview,
 } = require("./dashboard.controller");
 
 // PM Dashboard
@@ -151,6 +152,14 @@ router.get(
   enforcePasswordChange,
   authorize("SUPER_ADMIN", "AOM", "TI"),
   getPendingScheduleStaff
+);
+
+router.get(
+  "/employee-assessment-overview",
+  authenticate,
+  enforcePasswordChange,
+  authorize("SUPER_ADMIN", "AOM"),
+  getEmployeeAssessmentOverview
 );
 
 module.exports = router;

@@ -189,3 +189,8 @@ export const getPendingScheduleStaff = async () => {
   const res = await apiClient.get('/dashboard/pending-schedule');
   return res.data;
 };
+
+export const getEmployeeAssessmentOverview = async () => {
+  const res = await apiClient.get('/dashboard/employee-assessment-overview');
+  return res.data;
+};

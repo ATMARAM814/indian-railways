@@ -2624,9 +2624,150 @@ async function getPendingScheduleStaffDb({ userId, role }) {
   return result.rows;
 }
 
+async function getEmployeeAssessmentOverviewDb({ userId, role }) {
+  const activeTenure = getRequestTenure();
+  const roleUpper = (role || "").toUpperCase();
+  const queryParams = [activeTenure.year, activeTenure.phase];
+  let scopeCondition = "";
+
+  if (roleUpper === "AOM") {
+    const divRes = await pool.query(
+      `SELECT s.division_id
+       FROM staff_station_postings ssp
+       JOIN stations s ON s.id = ssp.station_id
+       WHERE ssp.profile_id = $1 AND ssp.is_current = true
+       LIMIT 1`,
+      [userId]
+    );
+    const divisionId = divRes.rows[0]?.division_id || null;
+    if (divisionId) {
+      queryParams.push(divisionId);
+      scopeCondition = `AND s.division_id = $${queryParams.length}`;
+    }
+  }
+
+  const query = `
+    SELECT
+      p.id as "userId",
+      p.full_name as "fullName",
+      p.hrms_id as "hrmsId",
+      p.designation,
+      r.name as "role",
+      s.station_name as "stationName",
+      s.station_code as "stationCode",
+      sc.category_code as "category",
+      latest_a.id as "assessmentId",
+      latest_a.status as "assessmentStatus",
+      latest_a.approval_status as "approvalStatus",
+      latest_a.percentage as "latestScore",
+      latest_a.assessment_cycle as "assessmentCycle",
+      latest_a.evaluated_at as "evaluatedAt",
+      latest_a.approved_at as "approvedAt",
+      latest_a.created_at as "assessmentCreatedAt",
+      EXISTS (
+        SELECT 1 FROM assessments a_comp
+        WHERE a_comp.assessed_user_id = p.id
+          AND a_comp.status = 'completed'
+          AND a_comp.approval_status = 'approved'
+          AND a_comp.tenure_year = $1
+          AND a_comp.tenure_phase = $2
+      ) as "hasCompletedApproved"
+    FROM profiles p
+    JOIN roles r ON r.id = p.role_id
+    LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
+    LEFT JOIN stations s ON s.id = ssp.station_id
+    LEFT JOIN LATERAL (
+      SELECT ec_inner.category_id
+      FROM employee_categories ec_inner
+      WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = $1
+        AND ec_inner.tenure_phase = $2
+      ORDER BY ec_inner.created_at DESC
+      LIMIT 1
+    ) ec ON true
+    LEFT JOIN staff_categories sc ON sc.id = ec.category_id
+    LEFT JOIN LATERAL (
+      SELECT
+        a.id, a.status, a.approval_status, a.percentage, a.assessment_cycle,
+        a.evaluated_at, a.approved_at, a.created_at
+      FROM assessments a
+      WHERE a.assessed_user_id = p.id
+        AND a.status != 'cancelled'
+        AND a.tenure_year = $1
+        AND a.tenure_phase = $2
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT 1
+    ) latest_a ON true
+    WHERE p.status = 'active'
+      AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
+      ${scopeCondition}
+    ORDER BY p.full_name ASC;
+  `;
+
+  const result = await pool.query(query, queryParams);
+
+  const rows = result.rows.map((row) => {
+    const isCompleted = row.assessmentStatus === "completed";
+    const isApproved = isCompleted && row.approvalStatus === "approved";
+    const isPendingApproval = isCompleted && row.approvalStatus === "pending_approval";
+    const isRejected = isCompleted && row.approvalStatus === "rejected";
+    const isInProgress = ["created", "scheduled", "mcq_access_sent", "mcq_pending", "mcq_submitted", "evaluation_pending", "evaluation_submitted"].includes(row.assessmentStatus);
+
+    let bucket = "pending";
+    if (isApproved) {
+      bucket = "approved";
+    } else if (isCompleted) {
+      bucket = "completed";
+    }
+
+    const showCategory = isCompleted || row.hasCompletedApproved;
+    const showScore = isApproved && row.latestScore !== null && row.latestScore !== undefined;
+
+    return {
+      userId: row.userId,
+      fullName: row.fullName,
+      hrmsId: row.hrmsId,
+      designation: row.designation,
+      role: row.role,
+      stationName: row.stationName || "Unassigned",
+      stationCode: row.stationCode || "-",
+      category: showCategory ? row.category || null : null,
+      latestScore: showScore ? Number(row.latestScore) : null,
+      assessmentId: row.assessmentId,
+      assessmentStatus: row.assessmentStatus || null,
+      approvalStatus: isApproved ? "Approved" : "-",
+      rawApprovalStatus: row.approvalStatus || null,
+      assessmentCycle: row.assessmentCycle || null,
+      evaluatedAt: row.evaluatedAt || null,
+      approvedAt: row.approvedAt || null,
+      assessmentCreatedAt: row.assessmentCreatedAt || null,
+      isCompleted,
+      isApproved,
+      isPendingApproval,
+      isRejected,
+      isInProgress,
+      isNotStarted: !row.assessmentStatus,
+      bucket,
+    };
+  });
+
+  const summary = {
+    total: rows.length,
+    completed: rows.filter((r) => r.isCompleted).length,
+    approved: rows.filter((r) => r.isApproved).length,
+    pending: rows.filter((r) => !r.isApproved).length,
+    pendingApproval: rows.filter((r) => r.isPendingApproval).length,
+    inProgress: rows.filter((r) => r.isInProgress).length,
+    notStarted: rows.filter((r) => r.isNotStarted).length,
+  };
+
+  return { summary, rows };
+}
+
 module.exports = {
   getOverdueStaffDb,
   getPendingScheduleStaffDb,
+  getEmployeeAssessmentOverviewDb,
   getSmStation,
   getTiStations,
   getAomDivision,

@@ -1405,6 +1405,10 @@ async function getPendingScheduleStaffService({ userId, role }) {
   return await db.getPendingScheduleStaffDb({ userId, role });
 }
 
+async function getEmployeeAssessmentOverviewService({ userId, role }) {
+  return await db.getEmployeeAssessmentOverviewDb({ userId, role });
+}
+
 module.exports = {
   getPmDashboardService,
   getTmDashboardService,
@@ -1419,4 +1423,5 @@ module.exports = {
   getSuperAdminTiAssessmentStatsService,
   getOverdueStaffService,
   getPendingScheduleStaffService,
+  getEmployeeAssessmentOverviewService,
 };
