@@ -303,6 +303,14 @@ const SuperAdminDashboard = () => {
             onClick={() => navigate('/workforce/overdue')}
           />
           <StatCard
+            title="TI Wise Status"
+            value="View"
+            icon={<Inbox size={20} />}
+            type="warning"
+            link="/reports/ti-approvals"
+            trend="Evaluation & approval status by TI"
+          />
+          <StatCard
             title="Division Average Score"
             value={stationAvgScore && stationAvgScore.length > 0 ? `${Math.round(stationAvgScore.reduce((acc, curr) => acc + curr.Score, 0) / stationAvgScore.length)}%` : '0%'}
             icon={<Percent size={20} />}

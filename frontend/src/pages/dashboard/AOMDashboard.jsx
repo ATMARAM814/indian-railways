@@ -301,6 +301,14 @@ const AOMDashboard = () => {
             onClick={() => navigate('/workforce/overdue')}
           />
           <StatCard
+            title="TI Wise Status"
+            value="View"
+            icon={<Inbox size={20} />}
+            type="warning"
+            link="/reports/ti-approvals"
+            trend="Evaluation & approval status by TI"
+          />
+          <StatCard
             title="Division Average Score"
             value={summary.averageDivisionScore !== null && summary.averageDivisionScore !== undefined ? `${summary.averageDivisionScore}%` : '0%'}
             icon={<Percent size={20} />}
