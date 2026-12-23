@@ -117,14 +117,10 @@ const AssessmentRoleListPage = () => {
           statusText = row.assessment_status;
         }
 
-        let approvalText = 'N/A';
-        if (row.approval_status === 'pending_approval') {
-          approvalText = 'Awaiting Approval (Remaining Approval)';
-        } else if (row.approval_status === 'approved') {
-          approvalText = 'Approved';
-        } else if (row.approval_status === 'rejected') {
-          approvalText = 'Rejected';
-        }
+        const approvalText = row.approval_status === 'approved' ? 'Approved' : '-';
+        const latestScoreText = row.assessment_status === 'completed' && row.percentage !== null && row.percentage !== undefined
+          ? `${parseFloat(row.percentage).toFixed(1)}%`
+          : '-';
 
         return {
           'Employee Name': row.full_name,
@@ -132,7 +128,7 @@ const AssessmentRoleListPage = () => {
           'Designation': cleanDesignationText(row.designation),
           'Station': `${row.station_name || ''} (${row.station_code || ''})`,
           'Safety Category': row.category_code ? `Category ${row.category_code}` : 'Not Categorized',
-          'Latest Score': row.percentage !== null ? `${parseFloat(row.percentage).toFixed(1)}%` : '-',
+          'Latest Score': latestScoreText,
           'Assessment Status': statusText,
           'Approval Status': approvalText
         };

@@ -97,9 +97,9 @@ const AssessmentCycleTable = ({ cyclesData }) => {
       'Cycle': staff.assessmentCycle || selectedCycle?.cycleName || 'Annual Assessment',
       'Assessment Type': staff.assessmentType || selectedCycle?.assessmentType || 'Periodic Assessment',
       'Category': staff.category ? `Category ${staff.category}` : 'N/A',
-      'Score': staff.percentage != null ? `${Number(staff.percentage).toFixed(1)}%` : '-',
+      'Score': staff.assessmentStatus === 'completed' && staff.percentage != null ? `${Number(staff.percentage).toFixed(1)}%` : '-',
       'Status': staff.assessmentStatus || 'N/A',
-      'Approval Status': staff.approvalStatus || 'N/A',
+      'Approval Status': staff.approvalStatus === 'approved' ? 'Approved' : '-',
       'Assessor': staff.assessorName || 'N/A',
       'Assessment Date': staff.completedAt ? new Date(staff.completedAt).toLocaleDateString('en-GB') : (staff.createdAt ? new Date(staff.createdAt).toLocaleDateString('en-GB') : '-')
     }));
