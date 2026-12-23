@@ -25,7 +25,6 @@ import ErrorState from '../../components/dashboard/ErrorState';
 import BarChartCard from '../../components/charts/BarChartCard';
 import DonutChartCard from '../../components/charts/DonutChartCard';
 import DrillDownChartModal from '../../components/dashboard/DrillDownChartModal';
-import EmployeeAssessmentOverviewCard from '../../components/dashboard/EmployeeAssessmentOverviewCard';
 import {
   ResponsiveContainer,
   BarChart,
@@ -531,16 +530,6 @@ const SuperAdminDashboard = () => {
           >
             {renderStationTable(needingAttention, 'attention')}
           </ChartCard>
-        </div>
-
-        {/* Row 4: All Employees Assessment Status (Completed, Approved, Pending) */}
-        <div className="charts-grid charts-grid-full">
-          <EmployeeAssessmentOverviewCard
-            title="All Employees Assessment Status"
-            subtitle="Full view of completed, approved, and pending assessments across all employees"
-            pageSize={15}
-            showFullPageButton={true}
-          />
         </div>
       </div>
       <DrillDownChartModal
