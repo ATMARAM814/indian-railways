@@ -400,8 +400,8 @@ const EmployeeAssessmentOverviewCard = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))',
-            gap: '12px',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '14px',
           }}
         >
           {roleSummary.map((r) => {
