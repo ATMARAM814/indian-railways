@@ -164,6 +164,36 @@ async function createAssessment({
     throw new Error("This employee already has an active assessment cycle.");
   }
 
+  // Block scheduling retests for staff who already completed & got approved in the current tenure with Category A or B
+  const { getActiveTenure } = require("../../utils/tenure.util");
+  const activeTenure = getActiveTenure();
+  const completedTenureCheck = await pool.query(
+    `SELECT sc.category_code
+     FROM assessments a
+     LEFT JOIN LATERAL (
+       SELECT ec_inner.category_id
+       FROM employee_categories ec_inner
+       WHERE ec_inner.profile_id = a.assessed_user_id
+       ORDER BY ec_inner.created_at DESC
+       LIMIT 1
+     ) ec ON true
+     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
+     WHERE a.assessed_user_id = $1
+       AND a.tenure_year = $2
+       AND a.tenure_phase = $3
+       AND a.status = 'completed'
+       AND a.approval_status = 'approved'
+     ORDER BY a.approved_at DESC NULLS LAST, a.created_at DESC
+     LIMIT 1`,
+    [assessedUserId, activeTenure.year, activeTenure.phase]
+  );
+  const currentTenureCat = (completedTenureCheck.rows[0]?.category_code || "").toUpperCase();
+  if (currentTenureCat === "A" || currentTenureCat === "B") {
+    throw new Error(
+      `This employee has already completed an assessment in the current tenure with Category ${currentTenureCat}. Retest scheduling is disabled for Category A/B staff for the remainder of the tenure.`
+    );
+  }
+
   const totalQuestions =
     await countActiveQuestions(assessedRoleCode);
 

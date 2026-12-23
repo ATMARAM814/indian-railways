@@ -244,28 +244,46 @@ export const AssessmentStaffTable = ({
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
 
                       {/* Case 1 & 4: Show Schedule */}
-                      {(assessmentCase === 1 || assessmentCase === 4) && !cannotConductSm && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSchedule(row)}
-                          style={{
-                            padding: '0 16px',
-                            height: '36px',
-                            fontSize: '13px',
-                            fontWeight: '700',
-                            borderRadius: '8px',
-                            border: 'none',
-                            backgroundColor: '#F97316',
-                            color: '#FFFFFF',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s',
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#EA580C'}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#F97316'}
-                        >
-                          Schedule
-                        </button>
-                      )}
+                      {(assessmentCase === 1 || assessmentCase === 4) && !cannotConductSm && (() => {
+                        const catCode = (row.category_code || '').toUpperCase();
+                        const isCompletedApprovedInTenure =
+                          row.assessment_status === 'completed' &&
+                          row.approval_status === 'approved';
+                        const isCatABLocked = isCompletedApprovedInTenure && (catCode === 'A' || catCode === 'B');
+
+                        return (
+                          <button
+                            type="button"
+                            disabled={isCatABLocked}
+                            onClick={() => !isCatABLocked && handleOpenSchedule(row)}
+                            title={
+                              isCatABLocked
+                                ? `Completed in this tenure (Category ${catCode}) — no retest required`
+                                : 'Schedule assessment'
+                            }
+                            style={{
+                              padding: '0 16px',
+                              height: '36px',
+                              fontSize: '13px',
+                              fontWeight: '700',
+                              borderRadius: '8px',
+                              border: 'none',
+                              backgroundColor: isCatABLocked ? '#E2E8F0' : '#F97316',
+                              color: isCatABLocked ? '#94A3B8' : '#FFFFFF',
+                              cursor: isCatABLocked ? 'not-allowed' : 'pointer',
+                              transition: 'all 0.2s',
+                            }}
+                            onMouseEnter={(e) => {
+                              if (!isCatABLocked) e.currentTarget.style.backgroundColor = '#EA580C';
+                            }}
+                            onMouseLeave={(e) => {
+                              if (!isCatABLocked) e.currentTarget.style.backgroundColor = '#F97316';
+                            }}
+                          >
+                            Schedule
+                          </button>
+                        );
+                      })()}
 
                       {/* Case 2 & 3: Show Status & Cancel */}
                       {(assessmentCase === 2 || assessmentCase === 3) && (
