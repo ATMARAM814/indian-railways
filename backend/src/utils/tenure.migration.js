@@ -13,6 +13,7 @@ async function ensureTenureColumnsAndBackfill() {
     "staff_counseling_history",
     "manual_counseling_schedules",
     "category_history",
+    "employee_categories",
   ];
 
   const client = await pool.connect();

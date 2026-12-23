@@ -219,6 +219,8 @@ async function getAssessmentsReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = assessed.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -247,6 +249,8 @@ async function countAssessmentsReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = assessed.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -432,6 +436,8 @@ async function getStaffPerformanceReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -488,6 +494,8 @@ async function countStaffPerformanceReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -640,6 +648,8 @@ async function getStationSummaryReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -668,6 +678,8 @@ async function countStationSummaryReport(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -1019,6 +1031,8 @@ async function getReportsSummaryDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1106,6 +1120,8 @@ async function getReportsPerformanceDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1134,6 +1150,8 @@ async function getReportsPerformanceDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1163,6 +1181,8 @@ async function getReportsPerformanceDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1188,6 +1208,8 @@ async function getReportsPerformanceDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1258,6 +1280,8 @@ async function getReportsHighRiskDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1345,6 +1369,8 @@ async function getReportsStationsDb(filters, scope) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -1372,6 +1398,8 @@ async function getReportsCyclesDb(filters, scope) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -1425,6 +1453,8 @@ async function getEmployeeReportDb(employeeId) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -1493,6 +1523,8 @@ async function getEmployeeReportDb(employeeId) {
     JOIN staff_categories sc ON sc.id = ec.category_id
     LEFT JOIN profiles assigner ON assigner.id = ec.assigned_by
     WHERE ec.profile_id = $1
+      AND ec.tenure_year = ${getRequestTenure().year}
+      AND ec.tenure_phase = ${getRequestTenure().phase}
     ORDER BY ec.created_at DESC;
   `;
   const categoryHistoryRes = await pool.query(categoryHistoryQuery, [employeeId]);
@@ -1512,6 +1544,8 @@ async function getEmployeeReportDb(employeeId) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = a.assessed_user_id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true

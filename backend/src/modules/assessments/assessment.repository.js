@@ -1360,7 +1360,7 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
     LEFT JOIN stations s ON s.id = ssp.station_id
-    LEFT JOIN employee_categories ec ON ec.profile_id = p.id
+    LEFT JOIN employee_categories ec ON ec.profile_id = p.id AND ec.tenure_year = ${getActiveTenure().year} AND ec.tenure_phase = ${getActiveTenure().phase}
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     LEFT JOIN LATERAL (
       SELECT a.id, a.status, a.approval_status, a.total_score, a.percentage, a.created_at, a.evaluated_at,
@@ -1384,7 +1384,7 @@ async function getEligibleStaff(assessorId, assessorRole, roleCode, filters = {}
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
     LEFT JOIN stations s ON s.id = ssp.station_id
-    LEFT JOIN employee_categories ec ON ec.profile_id = p.id
+    LEFT JOIN employee_categories ec ON ec.profile_id = p.id AND ec.tenure_year = ${getActiveTenure().year} AND ec.tenure_phase = ${getActiveTenure().phase}
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     LEFT JOIN LATERAL (
       SELECT a.id, a.status, a.approval_status, a.total_score, a.percentage, a.created_at, a.evaluated_at,

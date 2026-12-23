@@ -167,6 +167,8 @@ async function getCandidateDetailsDb(profileId) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -322,6 +324,8 @@ async function getCounselingDirectoryCandidatesDb({ assessorId, assessorRole }) 
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -511,6 +515,8 @@ async function getScheduledCounselingListDb({ assessorId, assessorRole }) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -584,6 +590,8 @@ async function getRetestHistoryDb({ assessorId, assessorRole }) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true

@@ -27,6 +27,7 @@ const pool = {
       const p = Number(t.phase);
       let scoped = scopeTableByTenure(text, "assessments", y, p);
       scoped = scopeTableByTenure(scoped, "category_history", y, p);
+      scoped = scopeTableByTenure(scoped, "employee_categories", y, p);
       return rawPool.query(scoped, params);
     }
     return rawPool.query(text, params);

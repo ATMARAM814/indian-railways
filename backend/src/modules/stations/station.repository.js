@@ -1,5 +1,6 @@
 const pool = require("../../config/database");
 const { buildAssessingOfficerSql } = require("../../utils/assessingOfficer.util");
+const { getRequestTenure } = require("../../utils/tenure.util");
 
 async function getAllStations() {
   const query = `
@@ -62,6 +63,8 @@ async function getStationStaff(stationId) {
           FROM employee_categories ec
           JOIN staff_categories sc ON sc.id = ec.category_id
           WHERE ec.profile_id = p.id
+            AND ec.tenure_year = ${getRequestTenure().year}
+            AND ec.tenure_phase = ${getRequestTenure().phase}
           ORDER BY ec.created_at DESC
           LIMIT 1
         ),
@@ -90,6 +93,8 @@ async function getStationStaff(stationId) {
           FROM employee_categories ec
           JOIN staff_categories sc ON sc.id = ec.category_id
           WHERE ec.profile_id = p.id
+            AND ec.tenure_year = ${getRequestTenure().year}
+            AND ec.tenure_phase = ${getRequestTenure().phase}
           ORDER BY ec.created_at DESC
           LIMIT 1
         ),
@@ -193,6 +198,8 @@ async function getStationStaffSummary(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -362,6 +369,8 @@ async function getStationsListDb(userId, role, filters) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -471,6 +480,8 @@ async function getStationOverviewStatsDb(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -529,6 +540,8 @@ async function getStationCategoryDistributionDb(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -584,6 +597,8 @@ async function getStationRiskDistributionDb(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -787,6 +802,8 @@ async function getStationWorkforceDb(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -852,6 +869,8 @@ async function getStationHighRiskWatchlistDb(stationId) {
       LEFT JOIN LATERAL (
         SELECT category_id FROM employee_categories ec_inner
         WHERE ec_inner.profile_id = p_inner.id
+          AND ec_inner.tenure_year = ${getRequestTenure().year}
+          AND ec_inner.tenure_phase = ${getRequestTenure().phase}
         ORDER BY ec_inner.created_at DESC
         LIMIT 1
       ) ec ON true
@@ -990,6 +1009,8 @@ async function getStationCategoryCWatchlistDb(stationId) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -1035,6 +1056,8 @@ async function getDivisionCategoryCandidatesDb(divisionId, categoryCode) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -1089,6 +1112,8 @@ async function getTiCategoryCandidatesDb(stationIds, categoryCode) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true

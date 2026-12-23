@@ -174,6 +174,8 @@ async function createAssessment({
        SELECT ec_inner.category_id
        FROM employee_categories ec_inner
        WHERE ec_inner.profile_id = a.assessed_user_id
+         AND ec_inner.tenure_year = $2
+         AND ec_inner.tenure_phase = $3
        ORDER BY ec_inner.created_at DESC
        LIMIT 1
      ) ec ON true

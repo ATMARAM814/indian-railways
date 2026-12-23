@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { getActiveTenure, getRequestTenure } = require("../../utils/tenure.util");
 
 async function getRoleByName(roleName) {
   const query = `
@@ -144,6 +145,8 @@ async function getUsers(filters = {}) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -605,6 +608,8 @@ async function countUsers(filters = {}) {
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
+        AND ec_inner.tenure_year = ${getRequestTenure().year}
+        AND ec_inner.tenure_phase = ${getRequestTenure().phase}
       ORDER BY ec_inner.created_at DESC
       LIMIT 1
     ) ec ON true
@@ -876,6 +881,8 @@ async function getUserProfileDetails(userId) {
     FROM employee_categories ec
     JOIN staff_categories sc ON sc.id = ec.category_id
     WHERE ec.profile_id = $1
+      AND ec.tenure_year = ${getRequestTenure().year}
+      AND ec.tenure_phase = ${getRequestTenure().phase}
     ORDER BY ec.created_at DESC
     LIMIT 1;
   `;
@@ -1117,15 +1124,18 @@ async function createDivisionAssignment({ profileId, divisionId }) {
 }
 
 async function assignUserCategory({ profileId, categoryId, assignedBy }) {
+  const active = getActiveTenure();
   const query = `
-    INSERT INTO employee_categories (profile_id, category_id, assigned_by, assigned_date, valid_from)
-    VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE)
+    INSERT INTO employee_categories (profile_id, category_id, assigned_by, assigned_date, valid_from, tenure_year, tenure_phase)
+    VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE, ${active.year}, ${active.phase})
     ON CONFLICT (profile_id) WHERE valid_to IS NULL
     DO UPDATE SET 
       category_id = EXCLUDED.category_id,
       assigned_by = EXCLUDED.assigned_by,
       assigned_date = EXCLUDED.assigned_date,
       valid_from = EXCLUDED.valid_from,
+      tenure_year = EXCLUDED.tenure_year,
+      tenure_phase = EXCLUDED.tenure_phase,
       created_at = NOW()
     RETURNING *;
   `;
