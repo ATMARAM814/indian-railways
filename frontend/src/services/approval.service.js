@@ -15,8 +15,12 @@ export const rejectAssessment = async (assessmentId, rejectionReason) => {
   return res.data;
 };
 
-export const modifyAssessment = async (assessmentId, scores, modificationRemark) => {
-  const res = await apiClient.post(`/approvals/${assessmentId}/modify`, { scores, modificationRemark });
+export const modifyAssessment = async (assessmentId, scores, modificationRemark, questionAnswers = null) => {
+  const res = await apiClient.post(`/approvals/${assessmentId}/modify`, {
+    scores,
+    modificationRemark,
+    ...(questionAnswers ? { questionAnswers } : {}),
+  });
   return res.data;
 };
 

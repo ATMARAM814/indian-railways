@@ -1457,10 +1457,13 @@ async function getYesNoAnswersForAssessment(assessmentId) {
       aya.section_code,
       aya.answer,
       aya.marks_awarded,
-      ynq.question_text
+      ynq.question_text,
+      es.marks_per_question
     FROM assessment_yes_no_answers aya
     JOIN yes_no_questions ynq
       ON ynq.id = aya.question_id
+    LEFT JOIN evaluation_sections es
+      ON es.section_code = aya.section_code
     WHERE aya.assessment_id = $1
     ORDER BY aya.section_code, ynq.question_text;
   `;

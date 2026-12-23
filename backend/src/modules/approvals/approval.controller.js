@@ -97,6 +97,7 @@ async function modifyAssessmentController(req, res) {
     const {
       scores,
       modificationRemark,
+      questionAnswers,
     } = req.body;
 
     if (!scores) {
@@ -112,7 +113,8 @@ async function modifyAssessmentController(req, res) {
         req.user.userId,
         req.user.role,
         scores,
-        modificationRemark
+        modificationRemark,
+        questionAnswers
       );
 
     return res.status(200).json({

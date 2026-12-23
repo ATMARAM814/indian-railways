@@ -307,7 +307,8 @@ async function modifyAssessmentService(
   approverId,
   approverRole,
   scores,
-  modificationRemark
+  modificationRemark,
+  questionAnswers = null
 ) {
   await validateApprovalHierarchy(
     assessmentId,
@@ -335,7 +336,8 @@ async function modifyAssessmentService(
       assessmentId,
       approverId,
       scores,
-      modificationRemark
+      modificationRemark,
+      questionAnswers
     );
 
   if (!assessment) {

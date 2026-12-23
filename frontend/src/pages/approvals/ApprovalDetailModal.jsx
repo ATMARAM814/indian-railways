@@ -46,8 +46,77 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
     disciplineScore: 0,
     appearanceScore: 0
   });
+  const [modifiedQuestionMarks, setModifiedQuestionMarks] = useState({});
+  const [assessorQuestionInfo, setAssessorQuestionInfo] = useState({});
 
   const isReadOnly = userRole === 'SUPER_ADMIN';
+
+  const sectionFieldMap = {
+    ALERTNESS: 'alertnessScore',
+    SAFETY_RECORD: 'safetyRecordScore',
+    LEADERSHIP: 'leadershipScore',
+    DISCIPLINE: 'disciplineScore',
+    APPEARANCE: 'appearanceScore'
+  };
+
+  const buildMergedQuestions = (questionsList, answersList) => {
+    const merged = [];
+    const seenIds = new Set();
+    (questionsList || []).forEach((q) => {
+      if (!seenIds.has(q.question_id)) {
+        seenIds.add(q.question_id);
+        merged.push(q);
+      }
+    });
+    (answersList || []).forEach((ans) => {
+      if (!seenIds.has(ans.question_id)) {
+        seenIds.add(ans.question_id);
+        merged.push({
+          question_id: ans.question_id,
+          section_code: ans.section_code,
+          question_text: ans.question_text,
+          marks_per_question: ans.marks_per_question || 5
+        });
+      }
+    });
+    return merged;
+  };
+
+  const syncQuestionStateFromLoaded = (loadedDetails, loadedAnswers, loadedQuestions) => {
+    const merged = buildMergedQuestions(loadedQuestions, loadedAnswers);
+    const answerByQId = {};
+    (loadedAnswers || []).forEach((ans) => {
+      answerByQId[ans.question_id] = ans;
+    });
+
+    const initMarks = {};
+    const infoMap = {};
+    merged.forEach((q) => {
+      const maxQ = q.marks_per_question || 5;
+      const ans = answerByQId[q.question_id];
+      const marks = ans
+        ? (ans.marks_awarded !== null && ans.marks_awarded !== undefined
+            ? Number(ans.marks_awarded)
+            : (ans.answer ? maxQ : 0))
+        : 0;
+      const ticked = ans ? (ans.answer === true || marks > 0) : false;
+      initMarks[q.question_id] = marks;
+      infoMap[q.question_id] = { marks, ticked, maxMarks: maxQ };
+    });
+
+    setModifiedQuestionMarks(initMarks);
+    setAssessorQuestionInfo(infoMap);
+
+    if (loadedDetails) {
+      setModifiedScores({
+        alertnessScore: loadedDetails.alertness_score || 0,
+        safetyRecordScore: loadedDetails.safety_record_score || 0,
+        leadershipScore: loadedDetails.leadership_score || 0,
+        disciplineScore: loadedDetails.discipline_score || 0,
+        appearanceScore: loadedDetails.appearance_score || 0
+      });
+    }
+  };
 
   const loadDetails = async () => {
     setLoading(true);
@@ -59,27 +128,28 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
         getYesNoQuestions(roleCode).catch(() => ({ success: true, data: [] }))
       ]);
 
+      let loadedDetails = null;
+      let loadedAnswers = [];
+      let loadedQuestions = [];
+
       if (detailsRes.success) {
-        setAssessment(detailsRes.data);
-        // Set initial modified scores to current values
-        setModifiedScores({
-          alertnessScore: detailsRes.data.alertness_score || 0,
-          safetyRecordScore: detailsRes.data.safety_record_score || 0,
-          leadershipScore: detailsRes.data.leadership_score || 0,
-          disciplineScore: detailsRes.data.discipline_score || 0,
-          appearanceScore: detailsRes.data.appearance_score || 0
-        });
+        loadedDetails = detailsRes.data;
+        setAssessment(loadedDetails);
       } else {
         throw new Error(detailsRes.message || 'Failed to fetch assessment details');
       }
 
       if (answersRes.success) {
-        setAnswers(answersRes.data);
+        loadedAnswers = answersRes.data || [];
+        setAnswers(loadedAnswers);
       }
       
       if (questionsRes.success) {
-        setYesNoQuestions(questionsRes.data);
+        loadedQuestions = questionsRes.data || [];
+        setYesNoQuestions(loadedQuestions);
       }
+
+      syncQuestionStateFromLoaded(loadedDetails, loadedAnswers, loadedQuestions);
 
     } catch (err) {
       console.error(err);
@@ -103,6 +173,15 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
     return acc;
   }, {});
 
+  // Merged questions grouped by section (active questions + any answered questions)
+  const mergedQuestions = buildMergedQuestions(yesNoQuestions, answers);
+  const groupedMergedQuestions = mergedQuestions.reduce((acc, q) => {
+    const sec = q.section_code;
+    if (!acc[sec]) acc[sec] = [];
+    acc[sec].push(q);
+    return acc;
+  }, {});
+
   // Group questions by section to find maximum possible scores per section
   const groupedQuestions = yesNoQuestions.reduce((acc, q) => {
     const sec = q.section_code;
@@ -112,7 +191,7 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
   }, {});
 
   const getSectionMaxScore = (sectionCode) => {
-    const sectionQs = groupedQuestions[sectionCode] || [];
+    const sectionQs = groupedMergedQuestions[sectionCode] || groupedQuestions[sectionCode] || [];
     if (sectionQs.length > 0) {
       return sectionQs.reduce((sum, q) => sum + (q.marks_per_question || 0), 0);
     }
@@ -126,6 +205,28 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
       ...prev,
       [field]: num
     }));
+  };
+
+  const handleQuestionMarkChange = (questionId, sectionCode, rawVal, maxMarks) => {
+    const cleaned = rawVal.replace(/[^0-9]/g, '');
+    const nextVal = cleaned === '' ? '' : Math.min(maxMarks, Math.max(0, parseInt(cleaned, 10)));
+
+    setModifiedQuestionMarks((prev) => {
+      const updated = { ...prev, [questionId]: nextVal };
+      const secQuestions = groupedMergedQuestions[sectionCode] || [];
+      const secSum = secQuestions.reduce((sum, q) => {
+        const val = updated[q.question_id];
+        return sum + (val === '' || val === undefined || val === null ? 0 : Number(val) || 0);
+      }, 0);
+      const fieldKey = sectionFieldMap[sectionCode];
+      if (fieldKey) {
+        setModifiedScores((prevScores) => ({
+          ...prevScores,
+          [fieldKey]: secSum
+        }));
+      }
+      return updated;
+    });
   };
 
   const handleApprove = async () => {
@@ -185,35 +286,85 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
   };
 
   const handleModify = async () => {
-    // Validate scores against their maximum limits
-    const limitErrors = [];
-    const fields = [
-      { key: 'alertnessScore', code: 'ALERTNESS' },
-      { key: 'safetyRecordScore', code: 'SAFETY_RECORD' },
-      { key: 'leadershipScore', code: 'LEADERSHIP' },
-      { key: 'disciplineScore', code: 'DISCIPLINE' },
-      { key: 'appearanceScore', code: 'APPEARANCE' }
-    ];
+    const hasQuestions = mergedQuestions.length > 0;
+    let scoresToSubmit = { ...modifiedScores };
+    let questionAnswersPayload = null;
 
-    for (const f of fields) {
-      const max = getSectionMaxScore(f.code);
-      const score = modifiedScores[f.key];
-      if (score === '' || isNaN(score)) {
-        limitErrors.push(`Score for ${sectionNames[f.code]} is required.`);
-      } else if (score > max) {
-        limitErrors.push(`Score for ${sectionNames[f.code]} cannot exceed max marks of ${max}.`);
+    if (hasQuestions) {
+      for (const q of mergedQuestions) {
+        const val = modifiedQuestionMarks[q.question_id];
+        const maxQ = q.marks_per_question || 5;
+        if (val === '' || val === undefined || val === null || isNaN(Number(val))) {
+          setModalFeedback({
+            type: 'error',
+            message: `Please enter valid marks (0 - ${maxQ}) for: "${q.question_text}"`
+          });
+          return;
+        }
+        if (Number(val) < 0 || Number(val) > maxQ) {
+          setModalFeedback({
+            type: 'error',
+            message: `Marks for "${q.question_text}" must be between 0 and ${maxQ}.`
+          });
+          return;
+        }
       }
-    }
 
-    if (limitErrors.length > 0) {
-      setModalFeedback({ type: 'error', message: limitErrors[0] });
-      return;
+      questionAnswersPayload = mergedQuestions.map((q) => {
+        const marks = Number(modifiedQuestionMarks[q.question_id] || 0);
+        return {
+          questionId: q.question_id,
+          sectionCode: q.section_code,
+          marksAwarded: marks,
+          answer: marks > 0
+        };
+      });
+
+      const computed = {
+        alertnessScore: 0,
+        safetyRecordScore: 0,
+        leadershipScore: 0,
+        disciplineScore: 0,
+        appearanceScore: 0
+      };
+      mergedQuestions.forEach((q) => {
+        const fKey = sectionFieldMap[q.section_code];
+        if (fKey) {
+          computed[fKey] += Number(modifiedQuestionMarks[q.question_id] || 0);
+        }
+      });
+      scoresToSubmit = computed;
+    } else {
+      // Fallback: Validate section scores against their maximum limits
+      const limitErrors = [];
+      const fields = [
+        { key: 'alertnessScore', code: 'ALERTNESS' },
+        { key: 'safetyRecordScore', code: 'SAFETY_RECORD' },
+        { key: 'leadershipScore', code: 'LEADERSHIP' },
+        { key: 'disciplineScore', code: 'DISCIPLINE' },
+        { key: 'appearanceScore', code: 'APPEARANCE' }
+      ];
+
+      for (const f of fields) {
+        const max = getSectionMaxScore(f.code);
+        const score = scoresToSubmit[f.key];
+        if (score === '' || isNaN(score)) {
+          limitErrors.push(`Score for ${sectionNames[f.code]} is required.`);
+        } else if (score > max) {
+          limitErrors.push(`Score for ${sectionNames[f.code]} cannot exceed max marks of ${max}.`);
+        }
+      }
+
+      if (limitErrors.length > 0) {
+        setModalFeedback({ type: 'error', message: limitErrors[0] });
+        return;
+      }
     }
 
     setSubmitting(true);
     setModalFeedback(null);
     try {
-      const res = await modifyAssessment(assessmentId, modifiedScores, remarks);
+      const res = await modifyAssessment(assessmentId, scoresToSubmit, remarks, questionAnswersPayload);
       if (res.success) {
         setModalFeedback({ type: 'success', message: 'Assessment scores modified successfully.' });
         onActionSuccess(); // Refresh parent background list immediately
@@ -551,7 +702,11 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
                   {actionType === null ? (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center' }}>
                       <button 
-                        onClick={() => { setActionType('modify'); setRemarks(assessment.modification_remark || ''); }}
+                        onClick={() => {
+                          syncQuestionStateFromLoaded(assessment, answers, yesNoQuestions);
+                          setActionType('modify');
+                          setRemarks(assessment.modification_remark || '');
+                        }}
                         style={{ 
                           display: 'flex', 
                           alignItems: 'center', 
@@ -620,37 +775,206 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
                       
                       {actionType === 'modify' && (
                         <div>
-                          <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#0B2341', marginBottom: '16px' }}>Modify Subsection Scores</h4>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '20px' }}>
-                            {Object.keys(sectionNames).map((secCode) => {
-                              const fKey = secCode === 'ALERTNESS' ? 'alertnessScore'
-                                          : secCode === 'SAFETY_RECORD' ? 'safetyRecordScore'
-                                          : secCode === 'LEADERSHIP' ? 'leadershipScore'
-                                          : secCode === 'DISCIPLINE' ? 'disciplineScore'
-                                          : 'appearanceScore';
-                              const max = getSectionMaxScore(secCode);
-                              
-                              return (
-                                <div key={secCode} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                  <label style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>{sectionNames[secCode]} (Max: {max})</label>
-                                  <input 
-                                    type="number" 
-                                    min="0"
-                                    max={max}
-                                    value={modifiedScores[fKey]} 
-                                    onChange={(e) => handleScoreChange(fKey, e.target.value)}
-                                    style={{
-                                      padding: '8px 12px',
-                                      borderRadius: '6px',
-                                      border: '1px solid #CBD5E1',
-                                      fontSize: '14px',
-                                      fontWeight: '600'
-                                    }}
-                                  />
-                                </div>
-                              );
-                            })}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
+                            <div>
+                              <h4 style={{ fontSize: '15px', fontWeight: 700, color: '#0B2341', margin: 0 }}>
+                                Modify Checklist Scores &amp; Question Marks
+                              </h4>
+                              <p style={{ fontSize: '12.5px', color: '#64748B', margin: '4px 0 0 0' }}>
+                                Questions ticked and scored by <strong>{assessment.assessor_name}</strong> are shown below. Edit any question&apos;s marks directly to recalculate section totals.
+                              </p>
+                            </div>
                           </div>
+
+                          {mergedQuestions.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '20px' }}>
+                              {Object.keys(sectionNames).map((secCode) => {
+                                const secQuestions = groupedMergedQuestions[secCode] || [];
+                                if (secQuestions.length === 0) return null;
+
+                                const secMax = secQuestions.reduce((sum, q) => sum + (q.marks_per_question || 0), 0);
+                                const secCurrent = secQuestions.reduce((sum, q) => {
+                                  const val = modifiedQuestionMarks[q.question_id];
+                                  return sum + (val === '' || val === undefined || val === null ? 0 : Number(val) || 0);
+                                }, 0);
+                                const secAssessorTotal = secQuestions.reduce((sum, q) => {
+                                  return sum + Number(assessorQuestionInfo[q.question_id]?.marks || 0);
+                                }, 0);
+
+                                return (
+                                  <div key={secCode} style={{ backgroundColor: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '10px', overflow: 'hidden' }}>
+                                    <div style={{
+                                      backgroundColor: '#F1F5F9',
+                                      padding: '12px 16px',
+                                      borderBottom: '1px solid #E2E8F0',
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      gap: '8px'
+                                    }}>
+                                      <span style={{ fontSize: '14px', fontWeight: 700, color: '#0B2341' }}>
+                                        {sectionNames[secCode]}
+                                      </span>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12.5px' }}>
+                                        <span style={{ color: '#64748B', fontWeight: 600 }}>
+                                          Assessor Score: {secAssessorTotal} / {secMax}
+                                        </span>
+                                        <span style={{
+                                          backgroundColor: '#0B2341',
+                                          color: '#FFFFFF',
+                                          padding: '4px 10px',
+                                          borderRadius: '6px',
+                                          fontWeight: 700
+                                        }}>
+                                          Updated: {secCurrent} / {secMax} Marks
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                      {secQuestions.map((q, idx) => {
+                                        const maxMarks = q.marks_per_question || 5;
+                                        const currentVal = modifiedQuestionMarks[q.question_id];
+                                        const origInfo = assessorQuestionInfo[q.question_id] || { marks: 0, ticked: false, maxMarks };
+
+                                        return (
+                                          <div
+                                            key={q.question_id}
+                                            style={{
+                                              padding: '12px 16px',
+                                              borderBottom: idx < secQuestions.length - 1 ? '1px solid #F1F5F9' : 'none',
+                                              display: 'flex',
+                                              flexWrap: 'wrap',
+                                              justifyContent: 'space-between',
+                                              alignItems: 'center',
+                                              gap: '12px'
+                                            }}
+                                          >
+                                            <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                              <span style={{ fontSize: '13.5px', fontWeight: 500, color: '#0F172A', lineHeight: 1.4 }}>
+                                                {idx + 1}. {q.question_text}
+                                              </span>
+                                              <div>
+                                                <span style={{
+                                                  display: 'inline-flex',
+                                                  alignItems: 'center',
+                                                  gap: '5px',
+                                                  padding: '2px 8px',
+                                                  borderRadius: '9999px',
+                                                  fontSize: '11.5px',
+                                                  fontWeight: 600,
+                                                  backgroundColor: origInfo.ticked ? '#DCFCE7' : '#F1F5F9',
+                                                  color: origInfo.ticked ? '#15803D' : '#64748B',
+                                                  border: origInfo.ticked ? '1px solid #BBF7D0' : '1px solid #E2E8F0'
+                                                }}>
+                                                  {origInfo.ticked ? (
+                                                    <><Check size={12} /> Ticked by Assessor ({origInfo.marks} / {maxMarks} Marks)</>
+                                                  ) : (
+                                                    <>Not Ticked by Assessor (0 / {maxMarks} Marks)</>
+                                                  )}
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                                              <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                pattern="[0-9]*"
+                                                value={currentVal !== undefined && currentVal !== null ? currentVal : ''}
+                                                onChange={(e) => handleQuestionMarkChange(q.question_id, q.section_code, e.target.value, maxMarks)}
+                                                style={{
+                                                  width: '64px',
+                                                  height: '36px',
+                                                  textAlign: 'center',
+                                                  padding: '4px 8px',
+                                                  borderRadius: '6px',
+                                                  border: '1.5px solid #94A3B8',
+                                                  fontSize: '14px',
+                                                  fontWeight: 700,
+                                                  color: '#0F172A',
+                                                  backgroundColor: '#FFFFFF'
+                                                }}
+                                                aria-label={`Marks for ${q.question_text}`}
+                                              />
+                                              <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>
+                                                / {maxMarks} Marks
+                                              </span>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+
+                              <div style={{
+                                backgroundColor: '#EFF6FF',
+                                border: '1px solid #BFDBFE',
+                                borderRadius: '8px',
+                                padding: '12px 16px',
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '12px',
+                                fontSize: '13.5px',
+                                fontWeight: 600,
+                                color: '#1E3A8A'
+                              }}>
+                                <span>
+                                  Updated Phase 2 Checklist Total:{' '}
+                                  <strong>
+                                    {Number(modifiedScores.alertnessScore || 0) +
+                                      Number(modifiedScores.safetyRecordScore || 0) +
+                                      Number(modifiedScores.leadershipScore || 0) +
+                                      Number(modifiedScores.disciplineScore || 0) +
+                                      Number(modifiedScores.appearanceScore || 0)}
+                                  </strong> / 75
+                                </span>
+                                <span>
+                                  Updated Overall Score:{' '}
+                                  <strong>
+                                    {Number(assessment.mcq_score || 0) +
+                                      Number(modifiedScores.alertnessScore || 0) +
+                                      Number(modifiedScores.safetyRecordScore || 0) +
+                                      Number(modifiedScores.leadershipScore || 0) +
+                                      Number(modifiedScores.disciplineScore || 0) +
+                                      Number(modifiedScores.appearanceScore || 0)}
+                                  </strong> / {assessment.max_marks || 100}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+                              {Object.keys(sectionNames).map((secCode) => {
+                                const fKey = sectionFieldMap[secCode];
+                                const max = getSectionMaxScore(secCode);
+                                
+                                return (
+                                  <div key={secCode} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                    <label style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>{sectionNames[secCode]} (Max: {max})</label>
+                                    <input 
+                                      type="number" 
+                                      min="0"
+                                      max={max}
+                                      value={modifiedScores[fKey]} 
+                                      onChange={(e) => handleScoreChange(fKey, e.target.value)}
+                                      style={{
+                                        padding: '8px 12px',
+                                        borderRadius: '6px',
+                                        border: '1px solid #CBD5E1',
+                                        fontSize: '14px',
+                                        fontWeight: '600'
+                                      }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -678,7 +1002,12 @@ const ApprovalDetailModal = ({ assessmentId, roleCode, userRole, onClose, onActi
                         <button 
                           className="btn-secondary" 
                           disabled={submitting}
-                          onClick={() => { setActionType(null); setRemarks(''); setModalFeedback(null); }}
+                          onClick={() => {
+                            syncQuestionStateFromLoaded(assessment, answers, yesNoQuestions);
+                            setActionType(null);
+                            setRemarks('');
+                            setModalFeedback(null);
+                          }}
                         >
                           Cancel
                         </button>

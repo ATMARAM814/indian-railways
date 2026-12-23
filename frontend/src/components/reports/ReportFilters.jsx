@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getStationsList, getTrafficInspectorsList } from '../../services/workforce.service';
-import { Search, Calendar, Filter, RotateCcw } from 'lucide-react';
+import { Search, Filter, RotateCcw } from 'lucide-react';
 
 const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole }) => {
   const [tiId, setTiId] = useState(filters.tiId || '');
@@ -13,8 +13,6 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
   const [assessmentStatus, setAssessmentStatus] = useState(filters.assessmentStatus || '');
   const [approvalStatus, setApprovalStatus] = useState(filters.approvalStatus || '');
   const [assessmentCycle, setAssessmentCycle] = useState(filters.assessmentCycle || '');
-  const [fromDate, setFromDate] = useState(filters.fromDate || '');
-  const [toDate, setToDate] = useState(filters.toDate || '');
   const [search, setSearch] = useState(filters.search || '');
   const [stations, setStations] = useState([]);
 
@@ -27,8 +25,6 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
     setAssessmentStatus(filters.assessmentStatus || '');
     setApprovalStatus(filters.approvalStatus || '');
     setAssessmentCycle(filters.assessmentCycle || '');
-    setFromDate(filters.fromDate || '');
-    setToDate(filters.toDate || '');
     setSearch(filters.search || '');
   }, [filters]);
 
@@ -66,8 +62,6 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
       assessmentStatus,
       approvalStatus,
       assessmentCycle,
-      fromDate,
-      toDate,
       search
     });
   };
@@ -81,8 +75,6 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
     setAssessmentStatus('');
     setApprovalStatus('');
     setAssessmentCycle('');
-    setFromDate('');
-    setToDate('');
     setSearch('');
     onResetFilters();
   };
@@ -99,14 +91,12 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
         assessmentStatus,
         approvalStatus,
         assessmentCycle,
-        fromDate,
-        toDate,
         search
       });
     }, (search || stationSearch) ? 300 : 0);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [tiId, role, stationId, stationSearch, category, assessmentStatus, approvalStatus, assessmentCycle, fromDate, toDate, search, onApplyFilters]);
+  }, [tiId, role, stationId, stationSearch, category, assessmentStatus, approvalStatus, assessmentCycle, search, onApplyFilters]);
 
   return (
     <form onSubmit={(e) => e.preventDefault()} className="filter-card">
@@ -243,28 +233,6 @@ const ReportFilters = ({ filters = {}, onApplyFilters, onResetFilters, userRole 
             <option value="mcq_submitted">MCQ Submitted</option>
             <option value="evaluation_pending">Evaluation Pending</option>
           </select>
-        </div>
-
-        {/* Date From */}
-        <div className="filter-item">
-          <label className="filter-label">Date From</label>
-          <input
-            type="date"
-            className="filter-input"
-            value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
-          />
-        </div>
-
-        {/* Date To */}
-        <div className="filter-item">
-          <label className="filter-label">Date To</label>
-          <input
-            type="date"
-            className="filter-input"
-            value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
-          />
         </div>
 
         {/* Reset Action Button */}

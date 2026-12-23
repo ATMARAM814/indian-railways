@@ -181,11 +181,36 @@ async function modifyAssessmentDuringApproval(
   assessmentId,
   approverId,
   scores,
-  modificationRemark
+  modificationRemark,
+  questionAnswers = null
 ) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    const hasQuestionAnswers = Array.isArray(questionAnswers) && questionAnswers.length > 0;
+    const computedSectionTotals = {
+      ALERTNESS: Number(scores.alertnessScore || 0),
+      SAFETY_RECORD: Number(scores.safetyRecordScore || 0),
+      LEADERSHIP: Number(scores.leadershipScore || 0),
+      DISCIPLINE: Number(scores.disciplineScore || 0),
+      APPEARANCE: Number(scores.appearanceScore || 0),
+    };
+
+    if (hasQuestionAnswers) {
+      const sumsBySection = {};
+      for (const qa of questionAnswers) {
+        const sec = qa.sectionCode;
+        if (!sec) continue;
+        const marks = Math.max(0, Number(qa.marksAwarded || 0));
+        sumsBySection[sec] = (sumsBySection[sec] || 0) + marks;
+      }
+      for (const sec of Object.keys(computedSectionTotals)) {
+        if (sumsBySection[sec] !== undefined) {
+          computedSectionTotals[sec] = sumsBySection[sec];
+        }
+      }
+    }
 
     const query = `
       UPDATE assessments
@@ -217,11 +242,11 @@ async function modifyAssessmentDuringApproval(
     `;
 
     const result = await client.query(query, [
-      scores.alertnessScore || 0,
-      scores.safetyRecordScore || 0,
-      scores.leadershipScore || 0,
-      scores.disciplineScore || 0,
-      scores.appearanceScore || 0,
+      computedSectionTotals.ALERTNESS,
+      computedSectionTotals.SAFETY_RECORD,
+      computedSectionTotals.LEADERSHIP,
+      computedSectionTotals.DISCIPLINE,
+      computedSectionTotals.APPEARANCE,
       approverId,
       modificationRemark || null,
       assessmentId,
@@ -233,52 +258,64 @@ async function modifyAssessmentDuringApproval(
       return null;
     }
 
-    // Update individual yes/no answers to match modified score
-    const answersQuery = `
-      SELECT aya.question_id, aya.section_code, ynq.marks_per_question
-      FROM assessment_yes_no_answers aya
-      JOIN yes_no_questions ynq ON ynq.id = aya.question_id
-      WHERE aya.assessment_id = $1;
-    `;
-    const answersRes = await client.query(answersQuery, [assessmentId]);
-    const answers = answersRes.rows;
-
-    const grouped = {};
-    for (const ans of answers) {
-      if (!grouped[ans.section_code]) {
-        grouped[ans.section_code] = [];
+    if (hasQuestionAnswers) {
+      for (const qa of questionAnswers) {
+        const marksAwarded = Math.max(0, Number(qa.marksAwarded || 0));
+        const isYes = marksAwarded > 0;
+        const updRes = await client.query(
+          `UPDATE assessment_yes_no_answers
+           SET answer = $1, marks_awarded = $2
+           WHERE assessment_id = $3 AND question_id = $4;`,
+          [isYes, marksAwarded, assessmentId, qa.questionId]
+        );
+        if (updRes.rowCount === 0 && qa.sectionCode) {
+          await client.query(
+            `INSERT INTO assessment_yes_no_answers (assessment_id, question_id, section_code, answer, marks_awarded)
+             VALUES ($1, $2, $3, $4, $5);`,
+            [assessmentId, qa.questionId, qa.sectionCode, isYes, marksAwarded]
+          );
+        }
       }
-      grouped[ans.section_code].push(ans);
-    }
+    } else {
+      // Fallback: Update individual yes/no answers to match modified section score
+      const answersQuery = `
+        SELECT aya.question_id, aya.section_code, ynq.marks_per_question
+        FROM assessment_yes_no_answers aya
+        JOIN yes_no_questions ynq ON ynq.id = aya.question_id
+        WHERE aya.assessment_id = $1;
+      `;
+      const answersRes = await client.query(answersQuery, [assessmentId]);
+      const answers = answersRes.rows;
 
-    const sectionScores = {
-      ALERTNESS: scores.alertnessScore || 0,
-      SAFETY_RECORD: scores.safetyRecordScore || 0,
-      LEADERSHIP: scores.leadershipScore || 0,
-      DISCIPLINE: scores.disciplineScore || 0,
-      APPEARANCE: scores.appearanceScore || 0
-    };
+      const grouped = {};
+      for (const ans of answers) {
+        if (!grouped[ans.section_code]) {
+          grouped[ans.section_code] = [];
+        }
+        grouped[ans.section_code].push(ans);
+      }
 
-    for (const sectionCode of Object.keys(sectionScores)) {
-      const secAnswers = grouped[sectionCode] || [];
-      if (secAnswers.length === 0) continue;
+      for (const sectionCode of Object.keys(computedSectionTotals)) {
+        const secAnswers = grouped[sectionCode] || [];
+        if (secAnswers.length === 0) continue;
 
-      const newScore = sectionScores[sectionCode];
-      const marksPerQ = secAnswers[0].marks_per_question || 1;
-      const numYes = Math.min(secAnswers.length, Math.max(0, Math.round(newScore / marksPerQ)));
+        const newScore = computedSectionTotals[sectionCode];
+        const marksPerQ = secAnswers[0].marks_per_question || 1;
+        const numYes = Math.min(secAnswers.length, Math.max(0, Math.round(newScore / marksPerQ)));
 
-      secAnswers.sort((a, b) => a.question_id.localeCompare(b.question_id));
+        secAnswers.sort((a, b) => a.question_id.localeCompare(b.question_id));
 
-      for (let i = 0; i < secAnswers.length; i++) {
-        const ans = secAnswers[i];
-        const isYes = i < numYes;
-        const marksAwarded = isYes ? marksPerQ : 0;
+        for (let i = 0; i < secAnswers.length; i++) {
+          const ans = secAnswers[i];
+          const isYes = i < numYes;
+          const marksAwarded = isYes ? marksPerQ : 0;
 
-        await client.query(`
-          UPDATE assessment_yes_no_answers
-          SET answer = $1, marks_awarded = $2
-          WHERE assessment_id = $3 AND question_id = $4;
-        `, [isYes, marksAwarded, assessmentId, ans.question_id]);
+          await client.query(`
+            UPDATE assessment_yes_no_answers
+            SET answer = $1, marks_awarded = $2
+            WHERE assessment_id = $3 AND question_id = $4;
+          `, [isYes, marksAwarded, assessmentId, ans.question_id]);
+        }
       }
     }
 
