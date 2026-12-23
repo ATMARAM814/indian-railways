@@ -2,27 +2,24 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { getAomDashboardData, getDashboardCategoryCandidates } from '../../api/dashboardApi';
+import { getAomDashboardData, getSuperAdminHighRiskStaff, getDashboardCategoryCandidates } from '../../api/dashboardApi';
 import HighRiskWatchlist from '../../components/stations/HighRiskWatchlist';
 import {
   mapRoleDistribution,
   mapCategoryDistribution,
   mapStationCategoryDistribution,
-  mapMonthlyCompletionTrend,
   mapSafetyCompliance,
   mapStationProgress,
   mapStationAvgScore,
   mapAssessmentPipeline,
   mapApprovalTrend,
-  mapTiPerformanceComparison,
-  mapDivisionPerformanceTrend
+  mapTiPerformanceComparison
 } from '../../utils/dashboardMappers';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
 import ChartCard from '../../components/dashboard/ChartCard';
 import LoadingState from '../../components/dashboard/LoadingState';
 import ErrorState from '../../components/dashboard/ErrorState';
-import LineChartCard from '../../components/charts/LineChartCard';
 import BarChartCard from '../../components/charts/BarChartCard';
 import DonutChartCard from '../../components/charts/DonutChartCard';
 import DrillDownChartModal from '../../components/dashboard/DrillDownChartModal';
@@ -58,6 +55,7 @@ const AOMDashboard = () => {
   const [error, setError] = useState(null);
   const [isDrillDownOpen, setIsDrillDownOpen] = useState(false);
   const [drillDownType, setDrillDownType] = useState(null);
+  const [highRiskStaffData, setHighRiskStaffData] = useState([]);
   const [categoryCWatchlist, setCategoryCWatchlist] = useState([]);
   const [categoryDWatchlist, setCategoryDWatchlist] = useState([]);
 
@@ -65,8 +63,9 @@ const AOMDashboard = () => {
     setLoading(true);
     setError(null);
     try {
-      const [res, catCRes, catDRes] = await Promise.all([
+      const [res, highRiskRes, catCRes, catDRes] = await Promise.all([
         getAomDashboardData(),
+        getSuperAdminHighRiskStaff({ limit: 1 }),
         getDashboardCategoryCandidates({ category: 'C', limit: 5 }),
         getDashboardCategoryCandidates({ category: 'D', limit: 5 })
       ]);
@@ -74,6 +73,9 @@ const AOMDashboard = () => {
         setData(res.data);
       } else {
         throw new Error(res.message || 'Failed to fetch dashboard data');
+      }
+      if (highRiskRes.success) {
+        setHighRiskStaffData(highRiskRes.data.stationCounts || []);
       }
       if (catCRes.success) {
         setCategoryCWatchlist(catCRes.data || []);
@@ -96,6 +98,8 @@ const AOMDashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, []);
+
+  const safeArray = (arr) => (Array.isArray(arr) ? arr : []);
 
   if (loading) {
     return (
@@ -147,11 +151,16 @@ const AOMDashboard = () => {
   const categoryDist = mapCategoryDistribution(graphs.categoryDistribution);
   const pipeline = mapAssessmentPipeline(graphs.assessmentPipeline);
   const approvalTrend = mapApprovalTrend(graphs.approvalTrend);
-  const divisionTrend = mapDivisionPerformanceTrend(graphs.divisionPerformanceTrend);
   const safetyCompliance = mapSafetyCompliance(graphs.safetyComplianceAnalytics);
   const tiPerformance = mapTiPerformanceComparison(graphs.tiPerformanceComparison);
   const stationCategoryDist = mapStationCategoryDistribution(graphs.stationCategoryDistribution);
-  const completionTrend = mapMonthlyCompletionTrend(graphs.monthlyAssessmentCompletionTrend);
+
+  const mappedHighRisk = safeArray(highRiskStaffData).map(item => ({
+    stationName: item.stationName || 'Unknown',
+    stationCode: item.stationCode || item.stationName || 'N/A',
+    Count: Number(item.count || 0),
+    fill: '#EF5350'
+  })).slice(0, 8);
 
   const getComplianceColorClass = (percentage) => {
     if (percentage >= 80) return 'success';
@@ -177,11 +186,6 @@ const AOMDashboard = () => {
       highRiskCount: catD
     };
   });
-
-  const topStations = [...processedStations]
-    .filter(s => s.avgScore > 0)
-    .sort((a, b) => b.avgScore - a.avgScore)
-    .slice(0, 5);
 
   const needingAttention = [...processedStations]
     .filter(s => s.safetyPercent < 90 || s.highRiskCount > 0)
@@ -415,38 +419,8 @@ const AOMDashboard = () => {
 
 
 
-        {/* Row 1: Average Score & Category Distribution */}
+        {/* Row 1: Grade/Category Distribution & High-Risk Staff by Station */}
         <div className="charts-grid">
-          <BarChartCard
-            title="Station-wise Average Score"
-            subtitle="Average safety score percentage across stations"
-            data={stationAvgScore}
-            xKey="stationCode"
-            yKey="Score"
-            yKeyName="Average Score"
-            barColor="#2E7D32"
-            barSize={16}
-            headerAction={
-              <button
-                onClick={() => {
-                  setDrillDownType('stationAverageScore');
-                  setIsDrillDownOpen(true);
-                }}
-                style={{
-                  backgroundColor: '#2E7D32',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                View Full Screen
-              </button>
-            }
-          />
           <DonutChartCard
             title="Grade/Category Distribution"
             subtitle="Staff grades in your section"
@@ -473,11 +447,41 @@ const AOMDashboard = () => {
               </button>
             }
           />
+
+          <BarChartCard
+            title="High-Risk Staff by Station"
+            subtitle="Stations requiring operational attention and monitoring"
+            data={mappedHighRisk}
+            xKey="stationCode"
+            yKey="Count"
+            yKeyName="High-Risk Staff Count"
+            barColor="#EF5350"
+            barSize={32}
+            hideLegend={true}
+            headerAction={
+              <button
+                onClick={() => {
+                  setDrillDownType('highRiskStaff');
+                  setIsDrillDownOpen(true);
+                }}
+                style={{
+                  backgroundColor: '#EF5350',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                View Full Screen
+              </button>
+            }
+          />
         </div>
 
-
-
-        {/* Row 4: Traffic Inspector Performance (vertical) */}
+        {/* Row 2: Traffic Inspector Performance (vertical, full-width) */}
         <div className="charts-grid charts-grid-full">
           <BarChartCard
             title="Traffic Inspector Performance"
@@ -492,41 +496,8 @@ const AOMDashboard = () => {
           />
         </div>
 
-        {/* Row 5: Division Performance Trend & Assessment Workflow Trend */}
-        <div className="charts-grid">
-          <LineChartCard
-            title="Division Performance Trend"
-            subtitle="Mean division average score change over months"
-            data={divisionTrend}
-            xKey="month"
-            yKey="Score"
-            lineColor="#10B981"
-          />
-
-          <LineChartCard
-            title="Assessment Workflow Trend (Last 3 Months)"
-            subtitle="Visualize how assessments move through the workflow pipeline over time"
-            data={completionTrend.slice(-3)}
-            xKey="month"
-            lines={[
-              { key: 'Created', color: '#64748B', name: 'Created' },
-              { key: 'Evaluated', color: '#2563EB', name: 'Evaluated' },
-              { key: 'Approved', color: '#16A34A', name: 'Approved' }
-            ]}
-          />
-        </div>
-
-        {/* Top Performing Stations & Stations Needing Attention */}
-        <div className="charts-grid" style={{ marginTop: '24px' }}>
-          <ChartCard
-            title="Top Performing Stations"
-            subtitle="Highest average assessment score in your division"
-            style={{ minHeight: 'auto' }}
-            bodyStyle={{ display: 'block', minHeight: 'auto' }}
-          >
-            {renderStationTable(topStations, 'performance')}
-          </ChartCard>
-
+        {/* Row 3: Stations Needing Attention (full-width) */}
+        <div className="charts-grid charts-grid-full">
           <ChartCard
             title="Stations Needing Attention"
             subtitle="Stations requiring immediate safety audit in your division"

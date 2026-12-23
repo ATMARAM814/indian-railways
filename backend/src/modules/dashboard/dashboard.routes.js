@@ -107,7 +107,7 @@ router.get(
   "/super-admin/high-risk-staff",
   authenticate,
   enforcePasswordChange,
-  authorize("SUPER_ADMIN"),
+  authorize("SUPER_ADMIN", "AOM"),
   getSuperAdminHighRiskStaff
 );
 

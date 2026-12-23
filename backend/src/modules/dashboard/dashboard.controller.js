@@ -145,6 +145,8 @@ async function getSuperAdminHighRiskStaff(req, res) {
       search: req.query.search || null,
       page: parseInt(req.query.page, 10) || 1,
       limit: parseInt(req.query.limit, 10) || 10,
+      userId: req.user?.userId || null,
+      role: req.user?.role || null,
     };
     const data = await getSuperAdminHighRiskStaffService(filters);
     return res.status(200).json({

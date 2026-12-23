@@ -1394,7 +1394,25 @@ function formatDateDdMmmYyyy(dateVal) {
 }
 
 async function getSuperAdminHighRiskStaff(filters) {
-  const { fromDate, toDate, stationId, stationName, roleCode, category, riskLevel, search, page = 1, limit = 10 } = filters;
+  const { fromDate, toDate, stationId, stationName, roleCode, category, riskLevel, search, page = 1, limit = 10, userId, role } = filters;
+
+  let aomDivisionId = null;
+  if (role === 'AOM' && userId) {
+    aomDivisionId = await getAomDivision(userId);
+    if (!aomDivisionId) {
+      return {
+        records: [],
+        total: 0,
+        stationCounts: [],
+        kpis: {
+          totalHighRiskStaff: 0,
+          highRiskStations: 0,
+          highestRiskStation: '--',
+          averageDivisionRisk: 'LOW'
+        }
+      };
+    }
+  }
 
   let query = `
     FROM staff_station_postings ssp
@@ -1413,6 +1431,12 @@ async function getSuperAdminHighRiskStaff(filters) {
 
   const params = [];
   let paramCount = 0;
+
+  if (aomDivisionId) {
+    paramCount++;
+    query += ` AND s.division_id = $${paramCount}`;
+    params.push(aomDivisionId);
+  }
 
   if (fromDate) {
     paramCount++;
@@ -1553,6 +1577,12 @@ async function getSuperAdminHighRiskStaff(filters) {
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
     WHERE 1=1
   `;
+
+  if (aomDivisionId) {
+    chartParamCount++;
+    chartQuery += ` AND s.division_id = $${chartParamCount}`;
+    chartParams.push(aomDivisionId);
+  }
 
   if (stationId) {
     chartParamCount++;

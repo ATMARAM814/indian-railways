@@ -2,27 +2,24 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { getSuperAdminDashboardData, getSuperAdminWorkforceActivity, getSuperAdminHighRiskStaff, getDashboardCategoryCandidates } from '../../api/dashboardApi';
+import { getSuperAdminDashboardData, getSuperAdminHighRiskStaff, getDashboardCategoryCandidates } from '../../api/dashboardApi';
 import HighRiskWatchlist from '../../components/stations/HighRiskWatchlist';
 import {
   mapRoleDistribution,
   mapCategoryDistribution,
   mapStationCategoryDistribution,
-  mapMonthlyCompletionTrend,
   mapSafetyCompliance,
   mapStationProgress,
   mapStationAvgScore,
   mapAssessmentPipeline,
   mapApprovalTrend,
-  mapTiPerformanceComparison,
-  mapDivisionPerformanceTrend
+  mapTiPerformanceComparison
 } from '../../utils/dashboardMappers';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
 import ChartCard from '../../components/dashboard/ChartCard';
 import LoadingState from '../../components/dashboard/LoadingState';
 import ErrorState from '../../components/dashboard/ErrorState';
-import LineChartCard from '../../components/charts/LineChartCard';
 import BarChartCard from '../../components/charts/BarChartCard';
 import DonutChartCard from '../../components/charts/DonutChartCard';
 import DrillDownChartModal from '../../components/dashboard/DrillDownChartModal';
@@ -60,7 +57,6 @@ const SuperAdminDashboard = () => {
   const [error, setError] = useState(null);
   const [isDrillDownOpen, setIsDrillDownOpen] = useState(false);
   const [drillDownType, setDrillDownType] = useState(null);
-  const [workforceTrend, setWorkforceTrend] = useState([]);
   const [highRiskStaffData, setHighRiskStaffData] = useState([]);
   const [categoryCWatchlist, setCategoryCWatchlist] = useState([]);
   const [categoryDWatchlist, setCategoryDWatchlist] = useState([]);
@@ -69,9 +65,8 @@ const SuperAdminDashboard = () => {
     setLoading(true);
     setError(null);
     try {
-      const [dbData, workforceRes, highRiskRes, catCRes, catDRes] = await Promise.all([
+      const [dbData, highRiskRes, catCRes, catDRes] = await Promise.all([
         getSuperAdminDashboardData(),
-        getSuperAdminWorkforceActivity({ limit: 1 }),
         getSuperAdminHighRiskStaff({ limit: 1 }),
         getDashboardCategoryCandidates({ category: 'C', limit: 5 }),
         getDashboardCategoryCandidates({ category: 'D', limit: 5 })
@@ -83,9 +78,6 @@ const SuperAdminDashboard = () => {
         throw new Error(dbData.message || 'Failed to fetch dashboard data');
       }
 
-      if (workforceRes.success) {
-        setWorkforceTrend(workforceRes.data.monthlyCounts || []);
-      }
       if (highRiskRes.success) {
         setHighRiskStaffData(highRiskRes.data.stationCounts || []);
       }
@@ -163,59 +155,9 @@ const SuperAdminDashboard = () => {
   const categoryDist = mapCategoryDistribution(graphs.categoryDistribution);
   const pipeline = mapAssessmentPipeline(graphs.assessmentPipeline);
   const approvalTrend = mapApprovalTrend(graphs.approvalTrend);
-  const divisionTrend = mapDivisionPerformanceTrend(graphs.divisionPerformanceTrend);
   const safetyCompliance = mapSafetyCompliance(graphs.safetyComplianceAnalytics);
   const tiPerformance = mapTiPerformanceComparison(graphs.tiPerformanceComparison);
   const stationCategoryDist = mapStationCategoryDistribution(graphs.stationCategoryDistribution);
-  const completionTrend = mapMonthlyCompletionTrend(graphs.monthlyAssessmentCompletionTrend);
-
-  // Map workforceTrend to line chart format and pad with 6 months
-  const mappedWorkforce = (() => {
-    const rawMapped = safeArray(workforceTrend).map(item => ({
-      month: item.month,
-      'Created Users': Number(item.created || 0),
-      'Transferred Users': Number(item.transferred || 0),
-      'Deactivated Users': Number(item.deactivated || 0),
-      'Reactivated Users': Number(item.reactivated || 0)
-    }));
-
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const last6Months = [];
-    const now = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      last6Months.push(`${months[d.getMonth()]} ${d.getFullYear()}`);
-    }
-
-    const presentMonths = new Set(rawMapped.map(item => item.month));
-    const padded = [...rawMapped];
-    last6Months.forEach(m => {
-      if (!presentMonths.has(m)) {
-        padded.push({
-          month: m,
-          'Created Users': 0,
-          'Transferred Users': 0,
-          'Deactivated Users': 0,
-          'Reactivated Users': 0
-        });
-      }
-    });
-
-    const monthOrder = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const parseMonthYear = (monthStr) => {
-      if (!monthStr || monthStr === 'N/A') return new Date(0);
-      const parts = monthStr.split(' ');
-      if (parts.length !== 2) return new Date(0);
-      const [mName, yStr] = parts;
-      const mIndex = monthOrder.indexOf(mName);
-      const year = parseInt(yStr, 10);
-      if (mIndex === -1 || isNaN(year)) return new Date(0);
-      return new Date(year, mIndex, 1);
-    };
-
-    padded.sort((a, b) => parseMonthYear(a.month) - parseMonthYear(b.month));
-    return padded;
-  })();
 
   const mappedHighRisk = safeArray(highRiskStaffData).map(item => ({
     stationName: item.stationName || 'Unknown',
@@ -248,11 +190,6 @@ const SuperAdminDashboard = () => {
       highRiskCount: catD
     };
   });
-
-  const topStations = [...processedStations]
-    .filter(s => s.avgScore > 0)
-    .sort((a, b) => b.avgScore - a.avgScore)
-    .slice(0, 5);
 
   const needingAttention = [...processedStations]
     .filter(s => s.safetyPercent < 90 || s.highRiskCount > 0)
@@ -499,39 +436,8 @@ const SuperAdminDashboard = () => {
 
 
 
-        {/* Row 1: Progress & Average Score Charts */}
+        {/* Row 1: Grade/Category Distribution & High-Risk Staff by Station */}
         <div className="charts-grid">
-
-          <BarChartCard
-            title="Station-wise Average Score"
-            subtitle="Average safety score percentage across stations"
-            data={stationAvgScore}
-            xKey="stationCode"
-            yKey="Score"
-            yKeyName="Average Score"
-            barColor="#2E7D32"
-            barSize={16}
-            headerAction={
-              <button
-                onClick={() => {
-                  setDrillDownType('stationAverageScore');
-                  setIsDrillDownOpen(true);
-                }}
-                style={{
-                  backgroundColor: '#2E7D32',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                View Full Screen
-              </button>
-            }
-          />
           <DonutChartCard
             title="Grade/Category Distribution"
             subtitle="Staff grades in your section"
@@ -541,59 +447,6 @@ const SuperAdminDashboard = () => {
               <button
                 onClick={() => {
                   setDrillDownType('categoryDistribution');
-                  setIsDrillDownOpen(true);
-                }}
-                style={{
-                  backgroundColor: '#0F172A',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                View Full Screen
-              </button>
-            }
-          />
-        </div>
-
-
-
-        {/* Row 4: Traffic Inspector Performance (vertical, full-width) */}
-        <div className="charts-grid charts-grid-full">
-          <BarChartCard
-            title="Traffic Inspector Performance"
-            subtitle="Average assessment scores achieved across TIs"
-            data={tiPerformance}
-            xKey="tiName"
-            yKey="Score"
-            yKeyName="Average Score"
-            barColor="#0F172A"
-            barSize={32}
-            hideLegend={true}
-          />
-        </div>
-
-        {/* New Row: User Management Activity & High-Risk Staff by Station */}
-        <div className="charts-grid">
-          <LineChartCard
-            title="User Management Activity"
-            subtitle="Workforce management activity across the division"
-            data={mappedWorkforce}
-            xKey="month"
-            lines={[
-              { key: 'Created Users', color: '#3B82F6', name: 'Created Users' },
-              { key: 'Transferred Users', color: '#F59E0B', name: 'Transferred Users' },
-              { key: 'Deactivated Users', color: '#EF4444', name: 'Deactivated Users' },
-              { key: 'Reactivated Users', color: '#10B981', name: 'Reactivated Users' }
-            ]}
-            headerAction={
-              <button
-                onClick={() => {
-                  setDrillDownType('workforceActivity');
                   setIsDrillDownOpen(true);
                 }}
                 style={{
@@ -645,41 +498,23 @@ const SuperAdminDashboard = () => {
           />
         </div>
 
-        {/* Row 5: Division Performance Trend & Assessment Workflow Trend */}
-        <div className="charts-grid">
-          <LineChartCard
-            title="Division Performance Trend"
-            subtitle="Mean division average score change over months"
-            data={divisionTrend}
-            xKey="month"
+        {/* Row 2: Traffic Inspector Performance (vertical, full-width) */}
+        <div className="charts-grid charts-grid-full">
+          <BarChartCard
+            title="Traffic Inspector Performance"
+            subtitle="Average assessment scores achieved across TIs"
+            data={tiPerformance}
+            xKey="tiName"
             yKey="Score"
-            lineColor="#10B981"
-          />
-
-          <LineChartCard
-            title="Assessment Workflow Trend (Last 3 Months)"
-            subtitle="Visualize how assessments move through the workflow pipeline over time"
-            data={completionTrend.slice(-3)}
-            xKey="month"
-            lines={[
-              { key: 'Created', color: '#64748B', name: 'Created' },
-              { key: 'Evaluated', color: '#2563EB', name: 'Evaluated' },
-              { key: 'Approved', color: '#16A34A', name: 'Approved' }
-            ]}
+            yKeyName="Average Score"
+            barColor="#0F172A"
+            barSize={32}
+            hideLegend={true}
           />
         </div>
 
-        {/* Top Performing Stations & Stations Needing Attention */}
-        <div className="charts-grid" style={{ marginTop: '24px' }}>
-          <ChartCard
-            title="Top Performing Stations"
-            subtitle="Highest average assessment score system-wide"
-            style={{ minHeight: 'auto' }}
-            bodyStyle={{ display: 'block', minHeight: 'auto' }}
-          >
-            {renderStationTable(topStations, 'performance')}
-          </ChartCard>
-
+        {/* Row 3: Stations Needing Attention (full-width) */}
+        <div className="charts-grid charts-grid-full">
           <ChartCard
             title="Stations Needing Attention"
             subtitle="Stations requiring immediate safety audit system-wide"
