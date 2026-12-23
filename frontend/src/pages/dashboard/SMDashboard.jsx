@@ -159,6 +159,7 @@ const SMDashboard = () => {
   ];
 
   const isSS = user?.role === 'SS';
+  const isCabinMaster = ['CABIN MASTER', 'CM'].includes((user?.role || '').toUpperCase());
 
   const actualPointsmen = combinedPointsmenAndShunting.filter(
     (s) => !['Shunting Master', 'SHUNTING MASTER', 'SHM'].includes(s.role)
@@ -543,32 +544,36 @@ const SMDashboard = () => {
           />
         </div>
 
-        <div className="charts-grid charts-grid-full">
-          <LineChartCard 
-            title="Monthly Completion Trend"
-            subtitle="Assessment creations, evaluations, and approvals progress"
-            data={completionTrend}
-            xKey="month"
-            lines={[
-              { key: 'Created', color: '#64748B', name: 'Created' },
-              { key: 'Completed', color: '#3B82F6', name: 'Evaluated' },
-              { key: 'Approved', color: '#16A34A', name: 'Approved' }
-            ]}
-          />
-        </div>
+        {!isCabinMaster && (
+          <>
+            <div className="charts-grid charts-grid-full">
+              <LineChartCard 
+                title="Monthly Completion Trend"
+                subtitle="Assessment creations, evaluations, and approvals progress"
+                data={completionTrend}
+                xKey="month"
+                lines={[
+                  { key: 'Created', color: '#64748B', name: 'Created' },
+                  { key: 'Completed', color: '#3B82F6', name: 'Evaluated' },
+                  { key: 'Approved', color: '#16A34A', name: 'Approved' }
+                ]}
+              />
+            </div>
 
-        <div className="charts-grid charts-grid-full">
-          <LineChartCard 
-            title="Score & Safety Trend (Last 6 Months)"
-            subtitle="Average evaluation scores mapped with overall station safety classification percentage"
-            data={scoreSafetyTrend}
-            xKey="month"
-            lines={[
-              { key: 'Avg Score', color: '#0B2341', name: 'Avg Score' },
-              { key: 'Safety %', color: '#16A34A', name: 'Safety %', strokeDasharray: '5 5', dot: { r: 4, stroke: '#16A34A', fill: '#16A34A' } }
-            ]}
-          />
-        </div>
+            <div className="charts-grid charts-grid-full">
+              <LineChartCard 
+                title="Score & Safety Trend (Last 6 Months)"
+                subtitle="Average evaluation scores mapped with overall station safety classification percentage"
+                data={scoreSafetyTrend}
+                xKey="month"
+                lines={[
+                  { key: 'Avg Score', color: '#0B2341', name: 'Avg Score' },
+                  { key: 'Safety %', color: '#16A34A', name: 'Safety %', strokeDasharray: '5 5', dot: { r: 4, stroke: '#16A34A', fill: '#16A34A' } }
+                ]}
+              />
+            </div>
+          </>
+        )}
 
         {/* Staff Lists & Registers */}
         {isKakirwar ? null : (
