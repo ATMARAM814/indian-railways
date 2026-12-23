@@ -121,7 +121,14 @@ async function getPmSummary(profileId) {
         WHERE assessed_user_id = $1 AND status = 'completed'
         ORDER BY created_at DESC
         LIMIT 1
-      ) as last_assessment_date;
+      ) as last_assessment_date,
+      (
+        SELECT assessment_cycle
+        FROM assessments
+        WHERE assessed_user_id = $1 AND status != 'cancelled'
+        ORDER BY created_at DESC
+        LIMIT 1
+      ) as latest_assessment_cycle;
   `;
   const result = await pool.query(query, [profileId]);
   return result.rows[0];
@@ -143,6 +150,7 @@ async function getPmPerformanceTrend(profileId) {
 async function getPmSectionWisePerformance(profileId) {
   const query = `
     SELECT
+      AVG(mcq_score)::numeric(10,2) as mcq_score,
       AVG(alertness_score)::numeric(10,2) as alertness,
       AVG(safety_record_score)::numeric(10,2) as safety_record,
       AVG(leadership_score)::numeric(10,2) as leadership,
@@ -157,29 +165,48 @@ async function getPmSectionWisePerformance(profileId) {
 
 async function getPmCategoryHistory(profileId) {
   const query = `
-    SELECT date, category FROM (
-      SELECT ec.created_at as date, sc.category_code as category
+    SELECT date, category, status, percentage, assessment_cycle FROM (
+      SELECT
+        ec.created_at as date,
+        sc.category_code as category,
+        'Done'::text as status,
+        NULL::numeric as percentage,
+        'Category Assignment'::text as assessment_cycle
       FROM employee_categories ec
       JOIN staff_categories sc ON sc.id = ec.category_id
       WHERE ec.profile_id = $1
-      UNION ALL
-      SELECT COALESCE(a.evaluated_at, a.created_at) as date,
-        CASE 
-          WHEN a.alcoholic_status = 'Alcoholic' OR a.percentage <= 25 THEN 'D'
-          WHEN a.mcq_score < 15 OR a.alertness_score < 15 THEN 'C'
-          WHEN a.percentage >= 80 THEN 'A'
-          WHEN a.percentage >= 50 THEN 'B'
-          WHEN a.percentage >= 26 THEN 'C'
-          ELSE 'D'
-        END as category
-      FROM assessments a
-      WHERE a.assessed_user_id = $1 AND a.status = 'completed'
         AND NOT EXISTS (
-          SELECT 1 FROM employee_categories ec2
-          WHERE ec2.profile_id = $1 
-            AND ec2.created_at >= COALESCE(a.evaluated_at, a.created_at) - INTERVAL '5 seconds'
-            AND ec2.created_at <= COALESCE(a.evaluated_at, a.created_at) + INTERVAL '5 seconds'
+          SELECT 1 FROM assessments a_match
+          WHERE a_match.assessed_user_id = $1
+            AND a_match.status = 'completed'
+            AND COALESCE(a_match.evaluated_at, a_match.created_at) >= ec.created_at - INTERVAL '5 seconds'
+            AND COALESCE(a_match.evaluated_at, a_match.created_at) <= ec.created_at + INTERVAL '5 seconds'
         )
+      UNION ALL
+      SELECT
+        COALESCE(a.evaluated_at, a.scheduled_date, a.created_at) as date,
+        CASE
+          WHEN a.status = 'completed' THEN
+            CASE
+              WHEN a.alcoholic_status = 'Alcoholic' OR a.percentage <= 25 THEN 'D'
+              WHEN a.mcq_score < 15 OR a.alertness_score < 15 THEN 'C'
+              WHEN a.percentage >= 80 THEN 'A'
+              WHEN a.percentage >= 50 THEN 'B'
+              WHEN a.percentage >= 26 THEN 'C'
+              ELSE 'D'
+            END
+          ELSE NULL
+        END as category,
+        CASE
+          WHEN a.status = 'completed' AND (a.approval_status = 'approved' OR a.approval_status IS NULL) THEN 'Done'
+          WHEN a.status != 'completed' AND a.due_date IS NOT NULL AND a.due_date < NOW() THEN 'Overdue'
+          ELSE 'Pending'
+        END as status,
+        a.percentage,
+        a.assessment_cycle
+      FROM assessments a
+      WHERE a.assessed_user_id = $1
+        AND a.status != 'cancelled'
     ) combined
     ORDER BY date DESC;
   `;
@@ -237,7 +264,14 @@ async function getTmSummary(profileId) {
           WHERE assessed_user_id = $1 AND status = 'completed'
           ORDER BY created_at DESC
           LIMIT 1
-        ) as last_assessment_date;
+        ) as last_assessment_date,
+        (
+          SELECT assessment_cycle
+          FROM assessments
+          WHERE assessed_user_id = $1 AND status != 'cancelled'
+          ORDER BY created_at DESC
+          LIMIT 1
+        ) as latest_assessment_cycle;
     `;
   const result = await pool.query(query, [profileId]);
   return result.rows[0];
@@ -259,6 +293,7 @@ async function getTmPerformanceTrend(profileId) {
 async function getTmSectionWisePerformance(profileId) {
   const query = `
       SELECT
+        AVG(mcq_score)::numeric(10,2) as mcq_score,
         AVG(alertness_score)::numeric(10,2) as alertness,
         AVG(safety_record_score)::numeric(10,2) as safety_record,
         AVG(leadership_score)::numeric(10,2) as leadership,
@@ -272,35 +307,7 @@ async function getTmSectionWisePerformance(profileId) {
 }
 
 async function getTmCategoryHistory(profileId) {
-  const query = `
-      SELECT date, category FROM (
-        SELECT ec.created_at as date, sc.category_code as category
-        FROM employee_categories ec
-        JOIN staff_categories sc ON sc.id = ec.category_id
-        WHERE ec.profile_id = $1
-        UNION ALL
-        SELECT COALESCE(a.evaluated_at, a.created_at) as date,
-          CASE 
-            WHEN a.alcoholic_status = 'Alcoholic' OR a.percentage <= 25 THEN 'D'
-            WHEN a.mcq_score < 15 OR a.alertness_score < 15 THEN 'C'
-            WHEN a.percentage >= 80 THEN 'A'
-            WHEN a.percentage >= 50 THEN 'B'
-            WHEN a.percentage >= 26 THEN 'C'
-            ELSE 'D'
-          END as category
-        FROM assessments a
-        WHERE a.assessed_user_id = $1 AND a.status = 'completed'
-          AND NOT EXISTS (
-            SELECT 1 FROM employee_categories ec2
-            WHERE ec2.profile_id = $1 
-              AND ec2.created_at >= COALESCE(a.evaluated_at, a.created_at) - INTERVAL '5 seconds'
-              AND ec2.created_at <= COALESCE(a.evaluated_at, a.created_at) + INTERVAL '5 seconds'
-          )
-      ) combined
-      ORDER BY date DESC;
-    `;
-  const result = await pool.query(query, [profileId]);
-  return result.rows;
+  return getPmCategoryHistory(profileId);
 }
 
 // ==========================================

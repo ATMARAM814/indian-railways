@@ -940,6 +940,20 @@ async function getPmeRefStatusService(userId) {
     }
   });
 
+  if (pmeNextDueDate && new Date(pmeNextDueDate) < now) {
+    pmeCurrentStatus = 'Overdue';
+    if (pmeExpiredOverdue === 0) {
+      pmeExpiredOverdue = 1;
+    }
+  }
+
+  if (refNextDueDate && new Date(refNextDueDate) < now) {
+    refCurrentStatus = 'Overdue';
+    if (refExpiredCancelled === 0) {
+      refExpiredCancelled = 1;
+    }
+  }
+
   return {
     pme: {
       lastDate: pmeLastDate,

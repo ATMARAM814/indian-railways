@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getPmDashboardData } from '../../api/dashboardApi';
 import { 
-  mapPMPerformanceTrend, 
   mapPMSectionWisePerformance, 
   mapPMCategoryHistory 
 } from '../../utils/dashboardMappers';
@@ -13,7 +12,6 @@ import ChartCard from '../../components/dashboard/ChartCard';
 import LoadingState from '../../components/dashboard/LoadingState';
 import ErrorState from '../../components/dashboard/ErrorState';
 import EmptyState from '../../components/dashboard/EmptyState';
-import LineChartCard from '../../components/charts/LineChartCard';
 import BarChartCard from '../../components/charts/BarChartCard';
 import { 
   Award, 
@@ -21,7 +19,7 @@ import {
   Activity, 
   ClipboardCheck, 
   Calendar,
-  AlertTriangle
+  Clock
 } from 'lucide-react';
 
 const PMDashboard = () => {
@@ -78,9 +76,20 @@ const PMDashboard = () => {
   const graphs = data?.graphs || {};
 
   // Formatted data for charts
-  const performanceTrend = mapPMPerformanceTrend(graphs.assessmentPerformanceTrend);
   const sectionPerformance = mapPMSectionWisePerformance(graphs.sectionWisePerformance);
   const categoryHistory = mapPMCategoryHistory(graphs.categoryHistory);
+
+  const now = new Date();
+  const fallbackQuarter = Math.floor(now.getMonth() / 3) + 1;
+  const periodicPhaseValue = summary.periodicPhase || `Phase ${fallbackQuarter} - ${now.getFullYear()}`;
+  const periodicQuarterLabel = summary.periodicQuarter || `Q${fallbackQuarter}`;
+
+  const getHistoryStatusStyle = (status) => {
+    const s = (status || '').toLowerCase();
+    if (s === 'overdue') return { bg: '#FEE2E2', color: '#DC2626', border: '#FCA5A5' };
+    if (s === 'pending') return { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A' };
+    return { bg: '#DCFCE7', color: '#15803D', border: '#86EFAC' };
+  };
 
   // Helper to determine status classes for KPI cards
   const getRiskType = (risk) => {
@@ -108,7 +117,7 @@ const PMDashboard = () => {
         </div>
 
         {/* KPI Cards Grid */}
-        <div className="kpi-grid">
+        <div className="kpi-grid-6">
           <StatCard 
             title="Latest Score"
             value={summary.latestScore !== null ? `${summary.latestScore}%` : 'No score'}
@@ -144,21 +153,21 @@ const PMDashboard = () => {
             type="normal"
             trend="Assessment execution date"
           />
+          <StatCard 
+            title="Periodic Phase"
+            value={periodicPhaseValue}
+            icon={<Clock size={20} />}
+            type="normal"
+            trend={`${periodicQuarterLabel}${summary.latestAssessmentCycle ? ` • ${summary.latestAssessmentCycle}` : ' • Current Cycle'}`}
+            clickable={false}
+          />
         </div>
 
-        {/* Charts & Timeline Lists Grid */}
-        <div className="charts-grid">
-          <LineChartCard 
-            title="Assessment Performance Trend"
-            subtitle="Historical percentage scoring path across completed cycles"
-            data={performanceTrend}
-            xKey="date"
-            yKey="Score"
-            lineColor="#2B5CE6"
-          />
+        {/* Section-wise Performance (incl. MCQ Score) */}
+        <div className="charts-grid charts-grid-full">
           <BarChartCard 
             title="Section-wise Performance"
-            subtitle="Latest average score achieved per safety skill section"
+            subtitle="Average score achieved across MCQ and safety skill sections"
             data={sectionPerformance}
             xKey="section"
             yKey="Score"
@@ -169,7 +178,7 @@ const PMDashboard = () => {
         <div className="charts-grid charts-grid-full">
           <ChartCard 
             title="Category Classification History"
-            subtitle="Log of historical safety category shifts"
+            subtitle="Full progression log showing Done, Pending, and Overdue status"
             style={categoryHistory.length > 0 ? { minHeight: 'auto' } : undefined}
             bodyStyle={categoryHistory.length > 0 ? { display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', minHeight: 'auto', width: '100%' } : undefined}
           >
@@ -177,17 +186,43 @@ const PMDashboard = () => {
               <EmptyState title="No category history available yet." description="Category history tracking starts after your first safety evaluation is logged." />
             ) : (
               <div className="timeline-list">
-                {categoryHistory.map((item, index) => (
-                  <div key={index} className={`timeline-item ${getRiskType(item.riskLevel)}`}>
-                    <div className="timeline-left">
-                      <span className="timeline-category">Category {item.category}</span>
-                      <span className="timeline-date">Effective: {item.date}</span>
+                {categoryHistory.map((item, index) => {
+                  const st = getHistoryStatusStyle(item.status);
+                  return (
+                    <div key={index} className={`timeline-item ${getRiskType(item.riskLevel)}`}>
+                      <div className="timeline-left">
+                        <span className="timeline-category">
+                          {item.category ? `Category ${item.category}` : 'Assessment In Progress'}
+                          {item.percentage !== null && item.percentage !== undefined ? ` (${item.percentage}%)` : ''}
+                        </span>
+                        <span className="timeline-date">
+                          {item.assessmentCycle ? `${item.assessmentCycle} • ` : ''}Date: {item.date}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '9999px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            backgroundColor: st.bg,
+                            color: st.color,
+                            border: `1px solid ${st.border}`
+                          }}
+                        >
+                          {item.status}
+                        </span>
+                        {item.riskLevel && item.riskLevel !== 'NOT_CATEGORIZED' && (
+                          <span className={`risk-badge ${item.riskLevel.toLowerCase()}`}>
+                            {item.riskLevel} RISK
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span className={`risk-badge ${item.riskLevel.toLowerCase()}`}>
-                      {item.riskLevel} RISK
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </ChartCard>

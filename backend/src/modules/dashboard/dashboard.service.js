@@ -331,6 +331,10 @@ async function getPmDashboardService(profileId) {
     db.getPmCategoryHistory(profileId)
   ]);
 
+  const now = new Date();
+  const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
+  const currentYear = now.getFullYear();
+
   const summary = {
     latestScore: summaryData.latest_score !== null ? Number(summaryData.latest_score) : null,
     currentCategory: summaryData.current_category || null,
@@ -339,6 +343,9 @@ async function getPmDashboardService(profileId) {
     lastAssessmentDate: summaryData.last_assessment_date
       ? new Date(summaryData.last_assessment_date).toISOString().split("T")[0]
       : null,
+    periodicPhase: `Phase ${currentQuarter} - ${currentYear}`,
+    periodicQuarter: `Q${currentQuarter}`,
+    latestAssessmentCycle: summaryData.latest_assessment_cycle || null,
   };
 
   const assessmentPerformanceTrend = trendData.map((row) => ({
@@ -347,6 +354,10 @@ async function getPmDashboardService(profileId) {
   }));
 
   const sectionWisePerformance = [
+    {
+      section: "MCQ Score",
+      averageScore: Number(sectionsData.mcq_score || 0),
+    },
     {
       section: "Alertness",
       averageScore: Number(sectionsData.alertness || 0),
@@ -370,9 +381,12 @@ async function getPmDashboardService(profileId) {
   ];
 
   const categoryHistory = historyData.map((row) => ({
-    date: formatYyyyMm(row.date),
-    category: row.category,
+    date: row.date ? new Date(row.date).toISOString().split("T")[0] : formatYyyyMm(row.date),
+    category: row.category || null,
     riskLevel: getRiskLevel(row.category),
+    status: row.status || 'Done',
+    percentage: row.percentage !== null && row.percentage !== undefined ? Number(row.percentage) : null,
+    assessmentCycle: row.assessment_cycle || null,
   }));
 
   return {
@@ -393,6 +407,10 @@ async function getTmDashboardService(profileId) {
     db.getTmCategoryHistory(profileId)
   ]);
 
+  const now = new Date();
+  const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
+  const currentYear = now.getFullYear();
+
   const summary = {
     latestScore: summaryData.latest_score !== null ? Number(summaryData.latest_score) : null,
     currentCategory: summaryData.current_category || null,
@@ -401,6 +419,9 @@ async function getTmDashboardService(profileId) {
     lastAssessmentDate: summaryData.last_assessment_date
       ? new Date(summaryData.last_assessment_date).toISOString().split("T")[0]
       : null,
+    periodicPhase: `Phase ${currentQuarter} - ${currentYear}`,
+    periodicQuarter: `Q${currentQuarter}`,
+    latestAssessmentCycle: summaryData.latest_assessment_cycle || null,
   };
 
   const assessmentPerformanceTrend = trendData.map((row) => ({
@@ -409,6 +430,10 @@ async function getTmDashboardService(profileId) {
   }));
 
   const sectionWisePerformance = [
+    {
+      section: "MCQ Score",
+      averageScore: Number(sectionsData.mcq_score || 0),
+    },
     {
       section: "Alertness",
       averageScore: Number(sectionsData.alertness || 0),
@@ -432,9 +457,12 @@ async function getTmDashboardService(profileId) {
   ];
 
   const categoryHistory = historyData.map((row) => ({
-    date: formatYyyyMm(row.date),
-    category: row.category,
+    date: row.date ? new Date(row.date).toISOString().split("T")[0] : formatYyyyMm(row.date),
+    category: row.category || null,
     riskLevel: getRiskLevel(row.category),
+    status: row.status || 'Done',
+    percentage: row.percentage !== null && row.percentage !== undefined ? Number(row.percentage) : null,
+    assessmentCycle: row.assessment_cycle || null,
   }));
 
   return {

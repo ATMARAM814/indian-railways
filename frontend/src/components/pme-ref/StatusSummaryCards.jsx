@@ -28,11 +28,14 @@ export const StatusSummaryCards = ({ type, data }) => {
     if (!status || status === '—') return 'badge-none';
     const lower = status.toLowerCase();
     if (lower === 'fit' || lower === 'cleared') return 'badge-fit';
-    if (lower === 'unfit' || lower === 'cancelled' || lower === 'expired') return 'badge-unfit';
+    if (lower === 'unfit' || lower === 'cancelled' || lower === 'expired' || lower === 'overdue') return 'badge-unfit';
     if (lower === 'pending') return 'badge-pending';
     if (lower === 'scheduled') return 'badge-scheduled';
     return 'badge-none';
   };
+
+  const isDueDateOver = data.nextDueDate && new Date(data.nextDueDate) < new Date();
+  const resolvedCurrentStatus = isDueDateOver ? 'Overdue' : (data.currentStatus || '—');
 
   // PME Cards Config
   const pmeCards = [
@@ -50,22 +53,10 @@ export const StatusSummaryCards = ({ type, data }) => {
     },
     {
       label: 'Current PME Status',
-      value: data.currentStatus || '—',
+      value: resolvedCurrentStatus,
       icon: <Activity size={18} />,
       highlight: false,
       isStatus: true
-    },
-    {
-      label: 'Total PME Completed',
-      value: data.totalCompleted !== undefined ? data.totalCompleted : 0,
-      icon: <CheckCircle2 size={18} />,
-      highlight: false
-    },
-    {
-      label: 'Pending / Scheduled PME',
-      value: data.pendingScheduled !== undefined ? data.pendingScheduled : 0,
-      icon: <Clock size={18} />,
-      highlight: false
     },
     {
       label: 'Expired / Overdue PME',
@@ -91,7 +82,7 @@ export const StatusSummaryCards = ({ type, data }) => {
     },
     {
       label: 'Current REF Status',
-      value: data.currentStatus || '—',
+      value: resolvedCurrentStatus,
       icon: <Activity size={18} />,
       highlight: false,
       isStatus: true
@@ -119,7 +110,7 @@ export const StatusSummaryCards = ({ type, data }) => {
   const cards = type === 'pme' ? pmeCards : refCards;
 
   return (
-    <div className="pme-ref-kpi-grid">
+    <div className={`pme-ref-kpi-grid ${type === 'pme' ? 'pme-4' : ''}`}>
       {cards.map((card, idx) => (
         <div key={idx} className={`pme-ref-kpi-card ${card.highlight ? 'highlight' : ''}`}>
           <div className="pme-ref-kpi-header">

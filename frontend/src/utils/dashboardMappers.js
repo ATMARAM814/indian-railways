@@ -58,8 +58,11 @@ export const mapPMSectionWisePerformance = (data) => {
 export const mapPMCategoryHistory = (data) => {
   return safeArray(data).map((item) => ({
     date: item.date || 'N/A',
-    category: item.category || 'N/A',
+    category: item.category || null,
     riskLevel: item.riskLevel || 'NOT_CATEGORIZED',
+    status: item.status || 'Done',
+    percentage: item.percentage !== null && item.percentage !== undefined ? Number(item.percentage) : null,
+    assessmentCycle: item.assessmentCycle || null,
   }));
 };
 
