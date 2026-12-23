@@ -18,6 +18,7 @@ import ResetPassword from './pages/auth/ResetPassword';
 const PMDashboard = React.lazy(() => import('./pages/dashboard/PMDashboard'));
 const TMDashboard = React.lazy(() => import('./pages/dashboard/TMDashboard'));
 const ShuntingMasterDashboard = React.lazy(() => import('./pages/dashboard/ShuntingMasterDashboard'));
+const CabinMasterDashboard = React.lazy(() => import('./pages/dashboard/CabinMasterDashboard'));
 const SMDashboard = React.lazy(() => import('./pages/dashboard/SMDashboard'));
 const SMSupervisorDashboard = React.lazy(() => import('./pages/dashboard/SMSupervisorDashboard'));
 const TIDashboard = React.lazy(() => import('./pages/dashboard/TIDashboard'));
@@ -104,10 +105,12 @@ const DashboardRoot = () => {
     case 'SHUNTING MASTER':
     case 'Shunting Master':
       return <Navigate to="/dashboard/shunting-master" replace />;
-    case 'SS':
-    case 'SM':
+    case 'CM':
     case 'Cabin Master':
     case 'CABIN MASTER':
+      return <Navigate to="/dashboard/cabin-master" replace />;
+    case 'SS':
+    case 'SM':
       return <Navigate to="/dashboard/sm" replace />;
     case 'SMS':
     case 'STATION MASTER SUPERVISOR':
@@ -298,6 +301,16 @@ function App() {
                 <ProtectedRoute>
                   <RoleRoute allowedRoles={['Shunting Master', 'SHUNTING MASTER', 'SHM']}>
                     <ShuntingMasterDashboard />
+                  </RoleRoute>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/cabin-master"
+              element={
+                <ProtectedRoute>
+                  <RoleRoute allowedRoles={['Cabin Master', 'CABIN MASTER', 'CM']}>
+                    <CabinMasterDashboard />
                   </RoleRoute>
                 </ProtectedRoute>
               }
