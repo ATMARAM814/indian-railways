@@ -7,6 +7,7 @@ import { TenureProvider } from './context/TenureContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import RoleRoute from './routes/RoleRoute';
 import Loader from './components/common/Loader';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 import Login from './pages/auth/Login';
 import ChangePassword from './pages/auth/ChangePassword';
@@ -194,12 +195,23 @@ function App() {
       }
     };
 
-    // Check for a new deployment every 5 minutes when tab is visible
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkVersion();
+      }
+    };
+
+    // Check for a new deployment every 5 minutes when tab is visible and when returning to the tab
     const interval = setInterval(checkVersion, 300000);
-    return () => clearInterval(interval);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   return (
+    <ErrorBoundary>
     <AuthProvider>
       <TenureProvider>
       <Router>
@@ -791,6 +803,7 @@ function App() {
       </Router>
       </TenureProvider>
     </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

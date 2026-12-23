@@ -43,40 +43,20 @@ const TIDashboard = () => {
   const { tenureVersion } = useTenure();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  const [personalTrend, setPersonalTrend] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isDrillDownOpen, setIsDrillDownOpen] = useState(false);
   const [drillDownType, setDrillDownType] = useState(null);
   const [highRiskStaffData, setHighRiskStaffData] = useState([]);
-  const [categoryCWatchlist, setCategoryCWatchlist] = useState([]);
-  const [categoryDWatchlist, setCategoryDWatchlist] = useState([]);
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'N/A';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    const day = String(d.getDate());
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const month = months[d.getMonth()];
-    const year = d.getFullYear();
-    return `${day} ${month} ${year}`;
-  };
 
   const fetchDashboardData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const fetches = [
+      const [res, highRiskRes] = await Promise.all([
         getTiDashboardData(),
-        getSuperAdminHighRiskStaff({ limit: 1 }),
-        getDashboardCategoryCandidates({ category: 'C', limit: 5 }),
-        getDashboardCategoryCandidates({ category: 'D', limit: 5 })
-      ];
-      if (user?.id) {
-        fetches.push(getWorkforceDetails(user.id).catch(err => { console.error(err); return { success: false }; }));
-      }
-      const [res, highRiskRes, catCRes, catDRes, profileRes] = await Promise.all(fetches);
+        getSuperAdminHighRiskStaff({ limit: 1 })
+      ]);
 
       if (res.success) {
         setData(res.data);
@@ -86,21 +66,6 @@ const TIDashboard = () => {
 
       if (highRiskRes.success) {
         setHighRiskStaffData(highRiskRes.data.stationCounts || []);
-      }
-
-      if (catCRes.success) {
-        setCategoryCWatchlist(catCRes.data || []);
-      }
-      if (catDRes.success) {
-        setCategoryDWatchlist(catDRes.data || []);
-      }
-
-      if (profileRes && profileRes.success && profileRes.data?.trend) {
-        const mappedTrend = profileRes.data.trend.map((t, idx) => ({
-          date: t.date ? formatDate(t.date) : `Eval ${idx + 1}`,
-          Score: Number(t.score || 0)
-        }));
-        setPersonalTrend(mappedTrend);
       }
     } catch (err) {
       console.error(err);

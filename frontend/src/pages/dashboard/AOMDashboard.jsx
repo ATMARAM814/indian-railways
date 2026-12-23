@@ -63,18 +63,14 @@ const AOMDashboard = () => {
   const [isDrillDownOpen, setIsDrillDownOpen] = useState(false);
   const [drillDownType, setDrillDownType] = useState(null);
   const [highRiskStaffData, setHighRiskStaffData] = useState([]);
-  const [categoryCWatchlist, setCategoryCWatchlist] = useState([]);
-  const [categoryDWatchlist, setCategoryDWatchlist] = useState([]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [res, highRiskRes, catCRes, catDRes] = await Promise.all([
+      const [res, highRiskRes] = await Promise.all([
         getAomDashboardData(),
-        getSuperAdminHighRiskStaff({ limit: 1 }),
-        getDashboardCategoryCandidates({ category: 'C', limit: 5 }),
-        getDashboardCategoryCandidates({ category: 'D', limit: 5 })
+        getSuperAdminHighRiskStaff({ limit: 1 })
       ]);
       if (res.success) {
         setData(res.data);
@@ -83,12 +79,6 @@ const AOMDashboard = () => {
       }
       if (highRiskRes.success) {
         setHighRiskStaffData(highRiskRes.data.stationCounts || []);
-      }
-      if (catCRes.success) {
-        setCategoryCWatchlist(catCRes.data || []);
-      }
-      if (catDRes.success) {
-        setCategoryDWatchlist(catDRes.data || []);
       }
     } catch (err) {
       console.error(err);
