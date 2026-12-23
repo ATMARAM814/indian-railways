@@ -2751,6 +2751,97 @@ async function getEmployeeAssessmentOverviewDb({ userId, role }) {
     };
   });
 
+  const roleOrder = [
+    { role: "PM", label: "Pointsmen" },
+    { role: "Shunting Master", label: "Shunting Masters" },
+    { role: "Cabin Master", label: "Cabin Masters" },
+    { role: "SM", label: "Station Masters" },
+    { role: "SS", label: "SM Incharges" },
+    { role: "TM", label: "Train Managers" },
+    { role: "SMS", label: "SM Supervisors" },
+    { role: "TI", label: "Traffic Inspectors" },
+  ];
+
+  const roleMap = {};
+  for (const r of rows) {
+    if (!roleMap[r.role]) {
+      const meta = roleOrder.find((x) => x.role === r.role);
+      roleMap[r.role] = {
+        role: r.role,
+        label: meta ? meta.label : r.role,
+        total: 0,
+        completed: 0,
+        approved: 0,
+        pending: 0,
+        pendingApproval: 0,
+        inProgress: 0,
+        notStarted: 0,
+      };
+    }
+    const entry = roleMap[r.role];
+    entry.total += 1;
+    if (r.isCompleted) entry.completed += 1;
+    if (r.isApproved) entry.approved += 1;
+    if (!r.isApproved) entry.pending += 1;
+    if (r.isPendingApproval) entry.pendingApproval += 1;
+    if (r.isInProgress) entry.inProgress += 1;
+    if (r.isNotStarted) entry.notStarted += 1;
+  }
+
+  const roleSummary = Object.values(roleMap).sort((a, b) => {
+    const idxA = roleOrder.findIndex((x) => x.role === a.role);
+    const idxB = roleOrder.findIndex((x) => x.role === b.role);
+    return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+  });
+
+  // Match SuperAdmin / AOM dashboard assessment record counts identically
+  const dashCountQuery = `
+    SELECT
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
+        LEFT JOIN stations s ON s.id = ssp.station_id
+        WHERE a.status = 'completed'
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          ${scopeCondition.replace("$2", "$1")}
+      ) as dashboard_completed,
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
+        LEFT JOIN stations s ON s.id = ssp.station_id
+        WHERE a.status IN ('created', 'scheduled', 'mcq_access_sent', 'mcq_pending', 'mcq_submitted', 'evaluation_pending', 'evaluation_submitted')
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          ${scopeCondition.replace("$2", "$1")}
+      ) as dashboard_pending,
+      (
+        SELECT COUNT(*)::int
+        FROM assessments a
+        JOIN profiles p ON p.id = a.assessed_user_id
+        JOIN roles r ON r.id = p.role_id
+        LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
+        LEFT JOIN stations s ON s.id = ssp.station_id
+        WHERE (a.status = 'completed' OR a.status = 'evaluated')
+          AND a.approval_status = 'pending_approval'
+          AND p.status = 'active'
+          AND r.name NOT IN ('AOM', 'SUPER_ADMIN', 'Assistant Operations Manager', 'Super Admin')
+          ${scopeCondition.replace("$2", "$1")}
+      ) as dashboard_pending_approvals;
+  `;
+  const dashCountParams = queryParams.length > 2 ? [queryParams[2]] : [];
+  const dashCountQueryFixed = scopeCondition
+    ? dashCountQuery.replace(/\$3/g, "$1")
+    : dashCountQuery;
+  const dashCountRes = await pool.query(dashCountQueryFixed, dashCountParams);
+  const dashCounts = dashCountRes.rows[0] || {};
+
   const summary = {
     total: rows.length,
     completed: rows.filter((r) => r.isCompleted).length,
@@ -2759,9 +2850,12 @@ async function getEmployeeAssessmentOverviewDb({ userId, role }) {
     pendingApproval: rows.filter((r) => r.isPendingApproval).length,
     inProgress: rows.filter((r) => r.isInProgress).length,
     notStarted: rows.filter((r) => r.isNotStarted).length,
+    dashboardCompleted: dashCounts.dashboard_completed ?? rows.filter((r) => r.isCompleted).length,
+    dashboardPending: dashCounts.dashboard_pending ?? rows.filter((r) => r.isInProgress).length,
+    dashboardPendingApprovals: dashCounts.dashboard_pending_approvals ?? rows.filter((r) => r.isPendingApproval).length,
   };
 
-  return { summary, rows };
+  return { summary, roleSummary, rows };
 }
 
 module.exports = {
