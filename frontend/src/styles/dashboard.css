@@ -356,12 +356,18 @@
 }
 .stat-card-icon-container,
 .stat-card-icon-container.warning,
-.stat-card-icon-container.success,
-.stat-card-icon-container.danger {
+.stat-card-icon-container.success {
   padding: 8px;
   border-radius: var(--radius-sm, 6px);
   background-color: rgba(11, 31, 58, 0.08) !important;
   color: #0B1F3A !important;
+}
+
+.stat-card-icon-container.danger {
+  padding: 8px;
+  border-radius: var(--radius-sm, 6px);
+  background-color: #FEE2E2 !important;
+  color: #DC2626 !important;
 }
 
 .stat-card-body {

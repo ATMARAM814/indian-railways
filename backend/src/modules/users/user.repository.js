@@ -153,6 +153,8 @@ async function getUsers(filters = {}) {
   if (roleCode) {
     values.push(roleCode);
     conditions.push(`r.name = $${values.length}`);
+  } else {
+    conditions.push(`r.name NOT IN ('AOM', 'SUPER_ADMIN')`);
   }
 
   if (status) {
@@ -612,6 +614,8 @@ async function countUsers(filters = {}) {
   if (roleCode) {
     values.push(roleCode);
     conditions.push(`r.name = $${values.length}`);
+  } else {
+    conditions.push(`r.name NOT IN ('AOM', 'SUPER_ADMIN')`);
   }
 
   if (status && status !== 'all') {
@@ -1318,6 +1322,7 @@ async function getEmployeePmeRefStatus(filters) {
   }
 
   conditions.push(`p.status = 'active'`);
+  conditions.push(`r.name NOT IN ('AOM', 'SUPER_ADMIN')`);
 
   if (creatorRole === "SM" || creatorRole === "SS" || ["Station Master Supervisor", "STATION MASTER SUPERVISOR", "SMS"].includes(creatorRole) || ["Cabin Master", "CABIN MASTER"].includes(creatorRole)) {
     conditions.push(`r.name IN ('PM', 'Pointsman', 'Pointsmen', 'SM', 'Station Master', 'Shunting Master', 'SHUNTING MASTER', 'SHM', 'Cabin Master', 'CABIN MASTER', 'SS', 'Station Master Incharge')`);
@@ -1497,6 +1502,7 @@ async function countEmployeePmeRefStatus(filters) {
   }
 
   conditions.push(`p.status = 'active'`);
+  conditions.push(`r.name NOT IN ('AOM', 'SUPER_ADMIN')`);
 
   if (creatorRole === "SM" || creatorRole === "SS" || ["Station Master Supervisor", "STATION MASTER SUPERVISOR", "SMS"].includes(creatorRole) || ["Cabin Master", "CABIN MASTER"].includes(creatorRole)) {
     conditions.push(`r.name IN ('PM', 'Pointsman', 'Pointsmen', 'SM', 'Station Master', 'Shunting Master', 'SHUNTING MASTER', 'SHM', 'Cabin Master', 'CABIN MASTER', 'SS', 'Station Master Incharge')`);
@@ -1635,10 +1641,12 @@ async function searchEmployeesDb(searchTerm) {
       WHERE sa2.profile_id = p.id
       LIMIT 1
     ) sa_station ON s.id IS NULL
-    WHERE 
-      p.hrms_id ILIKE $1
-      OR p.full_name ILIKE $1
-      OR p.phone ILIKE $1
+    WHERE p.status = 'active'
+      AND COALESCE(r.name, '') NOT IN ('AOM', 'SUPER_ADMIN')
+      AND (
+        p.hrms_id ILIKE $1
+        OR p.full_name ILIKE $1
+        OR p.phone ILIKE $1
   `;
   const values = [pattern];
 
@@ -1647,7 +1655,7 @@ async function searchEmployeesDb(searchTerm) {
     query += ` OR regexp_replace(COALESCE(p.phone, ''), '\\D', '', 'g') ILIKE $${values.length}`;
   }
 
-  query += ` ORDER BY p.full_name ASC LIMIT 200;`;
+  query += ` ) ORDER BY p.full_name ASC LIMIT 200;`;
 
   const result = await pool.query(query, values);
   return result.rows;

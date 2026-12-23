@@ -121,10 +121,10 @@ const OverdueStaffPage = () => {
   const catDCount = staffList.filter((s) => (s.category || '').toUpperCase() === 'D').length;
 
   const pageTitle = userRole.includes('TI')
-    ? 'TI Overdue Staff Assessments'
+    ? 'TI Overdue Staff C and D'
     : userRole.includes('AOM')
-    ? 'Division Overdue Staff Assessments'
-    : 'System-Wide Overdue Staff Assessments';
+    ? 'Division Overdue Staff C and D'
+    : 'System-Wide Overdue Staff C and D';
 
   const pageSubtitle = userRole.includes('TI')
     ? 'Showing overdue staff assessments strictly within your assigned jurisdiction and stations.'

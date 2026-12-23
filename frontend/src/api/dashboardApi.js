@@ -179,3 +179,8 @@ export const getOverdueStaff = async () => {
   const res = await apiClient.get('/dashboard/overdue-staff');
   return res.data;
 };
+
+export const getPendingScheduleStaff = async () => {
+  const res = await apiClient.get('/dashboard/pending-schedule');
+  return res.data;
+};

@@ -46,7 +46,8 @@ import {
   UserCog,
   ThumbsUp,
   Inbox,
-  FileText
+  FileText,
+  CalendarClock
 } from 'lucide-react';
 
 const AOMDashboard = () => {
@@ -267,7 +268,7 @@ const AOMDashboard = () => {
         </div>
 
         {/* KPI Cards Grid */}
-        <div className="kpi-grid">
+        <div className="kpi-grid-6">
           <StatCard
             title="Total Stations"
             value={summary.totalStations}
@@ -283,12 +284,20 @@ const AOMDashboard = () => {
             trend="Active division personnel"
           />
           <StatCard
-            title="Overdue Staff"
+            title="Overdue Staff C and D"
             value={summary.overdueStaff || 0}
-            icon={<AlertTriangle size={20} />}
+            icon={<AlertTriangle size={20} color="#DC2626" />}
             type="danger"
-            trend="Overdue assessments in division"
+            trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
+          />
+          <StatCard
+            title="Pending Schedule"
+            value={summary.pendingScheduleCount || 0}
+            icon={<CalendarClock size={20} />}
+            type="warning"
+            trend="Staff not scheduled yet"
+            onClick={() => navigate('/workforce/pending-schedule')}
           />
           <StatCard
             title="TI Wise Status"

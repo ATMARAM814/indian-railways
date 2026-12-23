@@ -48,7 +48,8 @@ import {
   ThumbsUp,
   Inbox,
   ClipboardCheck,
-  FileText
+  FileText,
+  CalendarClock
 } from 'lucide-react';
 
 const SuperAdminDashboard = () => {
@@ -270,7 +271,7 @@ const SuperAdminDashboard = () => {
           <TenureSelector />
         </div>
 
-        <div className="kpi-grid">
+        <div className="kpi-grid-6">
           <StatCard
             title="Total Stations"
             value={summary.totalStations}
@@ -286,12 +287,20 @@ const SuperAdminDashboard = () => {
             trend="Total active safety staff"
           />
           <StatCard
-            title="Overdue Staff"
+            title="Overdue Staff C and D"
             value={summary.overdueStaff || 0}
-            icon={<AlertTriangle size={20} />}
+            icon={<AlertTriangle size={20} color="#DC2626" />}
             type="danger"
-            trend="System-wide overdue assessments"
+            trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
+          />
+          <StatCard
+            title="Pending Schedule"
+            value={summary.pendingScheduleCount || 0}
+            icon={<CalendarClock size={20} />}
+            type="warning"
+            trend="Staff not scheduled yet"
+            onClick={() => navigate('/workforce/pending-schedule')}
           />
           <StatCard
             title="TI Wise Status"

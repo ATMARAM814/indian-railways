@@ -673,6 +673,7 @@ async function getTiDashboardService(profileId) {
         completedApprovals: 0,
         highRiskStaff: 0,
         overdueStaff: 0,
+        pendingScheduleCount: 0,
       },
       graphs: {
         stationWiseEvaluationProgress: [],
@@ -839,6 +840,7 @@ async function getAomDashboardService(profileId) {
         averageDivisionScore: 0,
         highRiskStaff: 0,
         overdueStaff: 0,
+        pendingScheduleCount: 0,
       },
       graphs: {
         stationWiseEvaluationProgress: [],
@@ -870,7 +872,8 @@ async function getAomDashboardService(profileId) {
     approvalTrendData,
     performanceTrendData,
     safetyCompliance,
-    overdueList
+    overdueList,
+    pendingScheduleList
   ] = await Promise.all([
     db.getAomSummary(divisionId),
     db.getAomStationStats(divisionId),
@@ -882,7 +885,8 @@ async function getAomDashboardService(profileId) {
     db.getApprovalTrendDb({ type: 'division', value: divisionId }),
     db.getPerformanceTrendDb({ type: 'division', value: divisionId }),
     db.getSafetyComplianceDb({ type: 'division', value: divisionId }),
-    db.getOverdueStaffDb({ userId: profileId, role: 'AOM' })
+    db.getOverdueStaffDb({ userId: profileId, role: 'AOM' }),
+    db.getPendingScheduleStaffDb({ userId: profileId, role: 'AOM' })
   ]);
 
   // Extract AOM & TI role counts from roleWiseData
@@ -920,7 +924,10 @@ async function getAomDashboardService(profileId) {
       : 0,
     highRiskStaff: summaryData.high_risk_staff || 0,
     overdueStaff: overdueList ? overdueList.length : 0,
-    totalEmployees: roleWiseData.reduce((sum, row) => sum + (row.count || 0), 0),
+    pendingScheduleCount: pendingScheduleList ? pendingScheduleList.length : 0,
+    totalEmployees: Object.entries(roleCounts)
+      .filter(([roleName]) => roleName !== 'AOM' && roleName !== 'SUPER_ADMIN')
+      .reduce((sum, [, cnt]) => sum + cnt, 0),
   };
 
   const stationWiseEvaluationProgress = stationStats.map((row) => ({
@@ -1019,7 +1026,8 @@ async function getSuperAdminDashboardService() {
     approvalTrendData,
     performanceTrendData,
     safetyCompliance,
-    overdueList
+    overdueList,
+    pendingScheduleList
   ] = await Promise.all([
     db.getSuperAdminSummary(),
     db.getSuperAdminStationStats(),
@@ -1031,7 +1039,8 @@ async function getSuperAdminDashboardService() {
     db.getApprovalTrendDb({ type: 'all' }),
     db.getPerformanceTrendDb({ type: 'all' }),
     db.getSafetyComplianceDb({ type: 'all' }),
-    db.getOverdueStaffDb({ role: 'SUPER_ADMIN' })
+    db.getOverdueStaffDb({ role: 'SUPER_ADMIN' }),
+    db.getPendingScheduleStaffDb({ role: 'SUPER_ADMIN' })
   ]);
 
   // Extract role counts from roleWiseData
@@ -1052,7 +1061,9 @@ async function getSuperAdminDashboardService() {
     });
   }
 
-  const totalEmployees = roleWiseData.reduce((sum, row) => sum + (row.count || 0), 0);
+  const totalEmployees = Object.entries(roleCounts)
+    .filter(([roleName]) => roleName !== 'AOM' && roleName !== 'SUPER_ADMIN')
+    .reduce((sum, [, cnt]) => sum + cnt, 0);
 
   const summary = {
     totalDivisions: summaryData.total_divisions || 0,
@@ -1070,6 +1081,7 @@ async function getSuperAdminDashboardService() {
     pendingApprovals: summaryData.pending_approvals || 0,
     highRiskStaff: summaryData.high_risk_staff || 0,
     overdueStaff: overdueList ? overdueList.length : 0,
+    pendingScheduleCount: pendingScheduleList ? pendingScheduleList.length : 0,
     totalEmployees,
   };
 
@@ -1352,6 +1364,10 @@ async function getOverdueStaffService({ userId, role }) {
   return await db.getOverdueStaffDb({ userId, role });
 }
 
+async function getPendingScheduleStaffService({ userId, role }) {
+  return await db.getPendingScheduleStaffDb({ userId, role });
+}
+
 module.exports = {
   getPmDashboardService,
   getTmDashboardService,
@@ -1365,4 +1381,5 @@ module.exports = {
   getDashboardCategoryCandidatesService,
   getSuperAdminTiAssessmentStatsService,
   getOverdueStaffService,
+  getPendingScheduleStaffService,
 };

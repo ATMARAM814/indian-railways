@@ -11,6 +11,7 @@ const {
   getDashboardCategoryCandidatesService,
   getSuperAdminTiAssessmentStatsService,
   getOverdueStaffService,
+  getPendingScheduleStaffService,
 } = require("./dashboard.service");
 
 async function getPmDashboard(req, res) {
@@ -239,6 +240,24 @@ async function getOverdueStaff(req, res) {
   }
 }
 
+async function getPendingScheduleStaff(req, res) {
+  try {
+    const data = await getPendingScheduleStaffService({
+      userId: req.user.userId,
+      role: req.user.role,
+    });
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+}
+
 module.exports = {
   getPmDashboard,
   getTmDashboard,
@@ -252,4 +271,5 @@ module.exports = {
   getDashboardCategoryCandidates,
   getTiAssessmentStats,
   getOverdueStaff,
+  getPendingScheduleStaff,
 };

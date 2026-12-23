@@ -77,6 +77,7 @@ const StationListPage = React.lazy(() => import('./pages/stations/StationListPag
 const StationIntelligencePage = React.lazy(() => import('./pages/stations/StationIntelligencePage'));
 const CategoryCandidatesPage = React.lazy(() => import('./pages/dashboard/CategoryCandidatesPage'));
 const OverdueStaffPage = React.lazy(() => import('./pages/workforce/OverdueStaffPage'));
+const PendingSchedulePage = React.lazy(() => import('./pages/workforce/PendingSchedulePage'));
 
 import './styles/theme.css';
 import './styles/auth.css';
@@ -365,6 +366,16 @@ function App() {
                 <ProtectedRoute>
                   <RoleRoute allowedRoles={['SUPER_ADMIN', 'AOM', 'TI']}>
                     <OverdueStaffPage />
+                  </RoleRoute>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/workforce/pending-schedule"
+              element={
+                <ProtectedRoute>
+                  <RoleRoute allowedRoles={['SUPER_ADMIN', 'AOM', 'TI']}>
+                    <PendingSchedulePage />
                   </RoleRoute>
                 </ProtectedRoute>
               }

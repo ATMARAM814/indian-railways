@@ -842,7 +842,7 @@ async function getAomRoleDistribution(divisionId) {
     JOIN stations s ON s.id = ssp.station_id
     JOIN profiles p ON p.id = ssp.profile_id
     JOIN roles r ON r.id = p.role_id
-    WHERE s.division_id = $1 AND ssp.is_current = true AND p.status = 'active'
+    WHERE s.division_id = $1 AND ssp.is_current = true AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
     GROUP BY r.name;
   `;
   const result = await pool.query(query, [divisionId]);
@@ -855,6 +855,7 @@ async function getAomCategoryDistribution(divisionId) {
     FROM staff_station_postings ssp
     JOIN stations s ON s.id = ssp.station_id
     JOIN profiles p ON p.id = ssp.profile_id
+    JOIN roles r ON r.id = p.role_id
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
@@ -862,7 +863,7 @@ async function getAomCategoryDistribution(divisionId) {
       LIMIT 1
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-    WHERE s.division_id = $1 AND ssp.is_current = true AND sc.category_code IS NOT NULL AND p.status = 'active'
+    WHERE s.division_id = $1 AND ssp.is_current = true AND sc.category_code IS NOT NULL AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
     GROUP BY sc.category_code;
   `;
   const result = await pool.query(query, [divisionId]);
@@ -953,18 +954,21 @@ async function getSuperAdminSummary() {
         SELECT COUNT(*)::int
         FROM assessments a
         JOIN profiles p ON p.id = a.assessed_user_id
-        WHERE a.status = 'completed' AND p.status = 'active'
+        JOIN roles r ON r.id = p.role_id
+        WHERE a.status = 'completed' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
       ) as total_assessments,
       (
         SELECT COUNT(*)::int
         FROM assessments a
         JOIN profiles p ON p.id = a.assessed_user_id
-        WHERE (a.status = 'completed' OR a.status = 'evaluated') AND a.approval_status = 'pending_approval' AND p.status = 'active'
+        JOIN roles r ON r.id = p.role_id
+        WHERE (a.status = 'completed' OR a.status = 'evaluated') AND a.approval_status = 'pending_approval' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
       ) as pending_approvals,
       (
         SELECT COUNT(DISTINCT p.id)::int
         FROM staff_station_postings ssp
         JOIN profiles p ON p.id = ssp.profile_id
+        JOIN roles r ON r.id = p.role_id
         LEFT JOIN LATERAL (
           SELECT category_id FROM employee_categories ec_inner
           WHERE ec_inner.profile_id = p.id
@@ -972,7 +976,7 @@ async function getSuperAdminSummary() {
           LIMIT 1
         ) ec ON true
         LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-        WHERE ssp.is_current = true AND sc.category_code = 'D' AND p.status = 'active'
+        WHERE ssp.is_current = true AND sc.category_code = 'D' AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
       ) as high_risk_staff;
   `;
   const result = await pool.query(query);
@@ -1041,6 +1045,7 @@ async function getSuperAdminCategoryDistribution() {
     SELECT sc.category_code as category, COUNT(DISTINCT p.id)::int as count
     FROM staff_station_postings ssp
     JOIN profiles p ON p.id = ssp.profile_id
+    JOIN roles r ON r.id = p.role_id
     LEFT JOIN LATERAL (
       SELECT category_id FROM employee_categories ec_inner
       WHERE ec_inner.profile_id = p.id
@@ -1048,7 +1053,7 @@ async function getSuperAdminCategoryDistribution() {
       LIMIT 1
     ) ec ON true
     LEFT JOIN staff_categories sc ON sc.id = ec.category_id
-    WHERE ssp.is_current = true AND sc.category_code IS NOT NULL AND p.status = 'active'
+    WHERE ssp.is_current = true AND sc.category_code IS NOT NULL AND p.status = 'active' AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
     GROUP BY sc.category_code;
   `;
   const result = await pool.query(query);
@@ -2376,6 +2381,7 @@ async function getOverdueStaffDb({ userId, role }) {
     ) lca ON true
     WHERE ssp.is_current = true
       AND p.status = 'active'
+      AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
       AND eff_cat.category_code IN ('C', 'D')
       AND NOT EXISTS (
         SELECT 1 FROM assessments a_active
@@ -2427,8 +2433,99 @@ async function getOverdueStaffDb({ userId, role }) {
   }).filter(c => c.status === 'overdue');
 }
 
+async function getPendingScheduleStaffDb({ userId, role }) {
+  const roleUpper = (role || "").toUpperCase();
+  let scopeCondition = "";
+  let queryParams = [];
+
+  if (roleUpper === "SUPER_ADMIN" || roleUpper.includes("SUPER")) {
+    scopeCondition = "";
+    queryParams = [];
+  } else if (roleUpper === "TI" || roleUpper.includes("TI")) {
+    const tiStationsRes = await pool.query(
+      `SELECT station_id 
+       FROM station_assignments 
+       WHERE profile_id = $1 
+         AND assignment_type = 'TI_AREA' 
+         AND assigned_to IS NULL`,
+      [userId]
+    );
+    const tiStations = tiStationsRes.rows.map(r => r.station_id);
+    if (tiStations.length === 0) return [];
+    scopeCondition = "AND ssp.station_id = ANY($1::uuid[]) AND r.name != 'TM'";
+    queryParams = [tiStations];
+  } else {
+    // AOM
+    const divRes = await pool.query(
+      `SELECT division_id 
+       FROM division_assignments 
+       WHERE profile_id = $1 AND is_current = true 
+       LIMIT 1`,
+      [userId]
+    );
+    const divisionId = divRes.rows[0]?.division_id || null;
+    if (!divisionId) return [];
+    scopeCondition = "AND s.division_id = $1";
+    queryParams = [divisionId];
+  }
+
+  const query = `
+    SELECT
+      p.id as "userId",
+      p.full_name as "fullName",
+      p.hrms_id as "hrmsId",
+      p.designation,
+      p.phone,
+      r.name as "role",
+      sc.category_code as "category",
+      s.station_name as "stationName",
+      s.station_code as "stationCode",
+      d.name as "divisionName",
+      p.created_at as "joinedAt",
+      last_cancelled.status as "lastAssessmentStatus",
+      last_cancelled.cancellation_reason as "cancellationReason",
+      last_cancelled.created_at as "lastCancelledAt",
+      CASE
+        WHEN last_cancelled.id IS NOT NULL THEN 'Cancelled (Not Rescheduled)'
+        ELSE 'Not Scheduled'
+      END as "scheduleStatus"
+    FROM profiles p
+    JOIN roles r ON r.id = p.role_id
+    LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
+    LEFT JOIN stations s ON s.id = ssp.station_id
+    LEFT JOIN divisions d ON d.id = s.division_id
+    LEFT JOIN LATERAL (
+      SELECT category_id FROM employee_categories ec_inner
+      WHERE ec_inner.profile_id = p.id
+      ORDER BY ec_inner.created_at DESC
+      LIMIT 1
+    ) ec ON true
+    LEFT JOIN staff_categories sc ON sc.id = ec.category_id
+    LEFT JOIN LATERAL (
+      SELECT id, status, cancellation_reason, created_at
+      FROM assessments a_cancel
+      WHERE a_cancel.assessed_user_id = p.id AND a_cancel.status = 'cancelled'
+      ORDER BY a_cancel.created_at DESC, a_cancel.id DESC
+      LIMIT 1
+    ) last_cancelled ON true
+    WHERE p.status = 'active'
+      AND r.name NOT IN ('AOM', 'SUPER_ADMIN')
+      AND NOT EXISTS (
+        SELECT 1 FROM assessments a_any
+        WHERE a_any.assessed_user_id = p.id
+          AND a_any.status != 'cancelled'
+      )
+      ${scopeCondition}
+    ORDER BY p.full_name ASC;
+  `;
+
+  const result = await pool.query(query, queryParams);
+  return result.rows;
+}
+
 module.exports = {
   getOverdueStaffDb,
+  getPendingScheduleStaffDb,
   getSmStation,
   getTiStations,
   getAomDivision,
