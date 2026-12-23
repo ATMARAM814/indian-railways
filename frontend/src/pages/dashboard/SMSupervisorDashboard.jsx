@@ -1,5 +1,6 @@
 // SMSupervisorDashboard.jsx
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTenure } from '../../context/TenureContext';
 import TenureSelector from '../../components/dashboard/TenureSelector';
@@ -7,15 +8,12 @@ import { getSmSupervisorDashboardData } from '../../api/dashboardApi';
 import { 
   mapRoleDistribution, 
   mapCategoryDistribution, 
-  mapMonthlyCompletionTrend,
-  mapScoreSafetyTrend,
   cleanDesignationText
 } from '../../utils/dashboardMappers';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
 import LoadingState from '../../components/dashboard/LoadingState';
 import ErrorState from '../../components/dashboard/ErrorState';
-import LineChartCard from '../../components/charts/LineChartCard';
 import BarChartCard from '../../components/charts/BarChartCard';
 import DonutChartCard from '../../components/charts/DonutChartCard';
 import StaffProfileModal from '../../components/dashboard/StaffProfileModal';
@@ -40,6 +38,7 @@ import {
 
 const SMSupervisorDashboard = () => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { tenureVersion } = useTenure();
   const isPdRaut = user?.hrmsId === 'QASJDT' || user?.hrms_id === 'QASJDT' || user?.id === '75524970-3891-4321-9e96-2c0002d601a3';
   const [data, setData] = useState(null);
@@ -172,8 +171,6 @@ const SMSupervisorDashboard = () => {
     return valA - valB;
   });
   const categoryDist = mapCategoryDistribution(graphs.categoryDistribution);
-  const completionTrend = mapMonthlyCompletionTrend(graphs.monthlyAssessmentCompletionTrend);
-  const scoreSafetyTrend = mapScoreSafetyTrend(graphs.scoreSafetyTrend);
 
   // Category Distribution Bar Chart Data
   const categoryBarData = [
@@ -183,11 +180,12 @@ const SMSupervisorDashboard = () => {
     { name: 'Cat D', Score: Number(summary.categoryD || 0), fill: '#C53030' }
   ];
 
-  // Risk Distribution Donut Chart Data
-  const riskDist = [
-    { name: 'Low', value: Number(summary.categoryA || 0) },
-    { name: 'Medium', value: Number(summary.categoryB || 0) + Number(summary.categoryC || 0) },
-    { name: 'High', value: Number(summary.categoryD || 0) }
+  // A/B/C/D Category Distribution Donut Chart Data
+  const abcdCategoryDonutData = [
+    { name: 'Cat A', value: Number(summary.categoryA || 0) },
+    { name: 'Cat B', value: Number(summary.categoryB || 0) },
+    { name: 'Cat C', value: Number(summary.categoryC || 0) },
+    { name: 'Cat D', value: Number(summary.categoryD || 0) }
   ];
 
   const handleViewProfile = (staffMember, e) => {
@@ -296,7 +294,7 @@ const SMSupervisorDashboard = () => {
         </div>
 
         {/* KPI Cards Grid */}
-        <div className="kpi-grid">
+        <div className="kpi-grid-6">
           <StatCard 
             title="Total Employees"
             value={summary.totalEmployees}
@@ -331,6 +329,14 @@ const SMSupervisorDashboard = () => {
             icon={<ShieldAlert size={20} />}
             type={summary.highRiskStaff > 0 ? 'danger' : 'normal'}
             trend="Requires field safety audits"
+          />
+          <StatCard 
+            title="PME & REF Overdue"
+            value={summary.pmeRefOverdue || 0}
+            icon={<AlertTriangle size={20} color="#DC2626" />}
+            type="danger"
+            trend="View overdue PME & REF staff"
+            onClick={() => navigate('/employee-pme-ref-status?overdue=true')}
           />
         </div>
 
@@ -441,39 +447,10 @@ const SMSupervisorDashboard = () => {
           />
 
           <DonutChartCard 
-            title="Risk Distribution"
-            subtitle={`Staff risk level breakdown at ${station?.name || 'Assigned Station'}`}
-            data={riskDist}
-            colors={['#2E7D32', '#D69E2E', '#C53030']}
-          />
-        </div>
-
-
-
-        <div className="charts-grid charts-grid-full">
-          <LineChartCard 
-            title="Monthly Completion Trend"
-            subtitle="Assessment creations, evaluations, and approvals progress"
-            data={completionTrend}
-            xKey="month"
-            lines={[
-              { key: 'Created', color: '#64748B', name: 'Created' },
-              { key: 'Completed', color: '#3B82F6', name: 'Evaluated' },
-              { key: 'Approved', color: '#16A34A', name: 'Approved' }
-            ]}
-          />
-        </div>
-
-        <div className="charts-grid charts-grid-full">
-          <LineChartCard 
-            title="Score & Safety Trend (Last 6 Months)"
-            subtitle="Average evaluation scores mapped with overall station safety classification percentage"
-            data={scoreSafetyTrend}
-            xKey="month"
-            lines={[
-              { key: 'Avg Score', color: '#0B2341', name: 'Avg Score' },
-              { key: 'Safety %', color: '#16A34A', name: 'Safety %', strokeDasharray: '5 5', dot: { r: 4, stroke: '#16A34A', fill: '#16A34A' } }
-            ]}
+            title="A/B/C/D Category Distribution"
+            subtitle={`Staff A/B/C/D category breakdown at ${station?.name || 'Assigned Station'}`}
+            data={abcdCategoryDonutData}
+            colors={['#1B365D', '#2B6CB0', '#D69E2E', '#C53030']}
           />
         </div>
 

@@ -1302,6 +1302,7 @@ async function getSmSupervisorDashboardService(profileId) {
     pendingApprovals: summaryData.pending_approvals || 0,
     completedApprovals: summaryData.completed_approvals || 0,
     highRiskStaff: summaryData.high_risk_staff !== undefined && summaryData.high_risk_staff !== null ? summaryData.high_risk_staff : categoryDCount,
+    pmeRefOverdue: summaryData.pme_ref_overdue || 0,
     totalEmployees: activeStaff.length,
   };
 

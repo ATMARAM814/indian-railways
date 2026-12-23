@@ -1243,6 +1243,7 @@ async function getEmployeePmeRefStatus(filters) {
     role,
     startDate,
     endDate,
+    overdue,
     page = 1,
     limit = 10
   } = filters;
@@ -1368,6 +1369,10 @@ async function getEmployeePmeRefStatus(filters) {
     `);
   }
 
+  if (overdue === 'true' || overdue === true) {
+    conditions.push(`((p.pme_due IS NOT NULL AND p.pme_due < NOW()) OR (p.ref_due IS NOT NULL AND p.ref_due < NOW()))`);
+  }
+
   if (startDate && endDate) {
     values.push(startDate, endDate);
     const startIdx = values.length - 1;
@@ -1450,7 +1455,8 @@ async function countEmployeePmeRefStatus(filters) {
     refStatus,
     role,
     startDate,
-    endDate
+    endDate,
+    overdue
   } = filters;
 
   const values = [];
@@ -1546,6 +1552,10 @@ async function countEmployeePmeRefStatus(filters) {
         ELSE 'DUE'
       END = $${values.length}
     `);
+  }
+
+  if (overdue === 'true' || overdue === true) {
+    conditions.push(`((p.pme_due IS NOT NULL AND p.pme_due < NOW()) OR (p.ref_due IS NOT NULL AND p.ref_due < NOW()))`);
   }
 
   if (startDate && endDate) {

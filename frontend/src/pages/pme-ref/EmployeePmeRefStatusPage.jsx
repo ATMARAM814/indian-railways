@@ -1,5 +1,6 @@
 // EmployeePmeRefStatusPage.jsx
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar, AlertTriangle, CheckCircle2, Clock, ChevronLeft, ChevronRight, RefreshCw, Activity } from 'lucide-react';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import { getEmployeePmeRefStatus } from '../../services/pmeRef.service';
@@ -9,6 +10,8 @@ import { cleanDesignationText } from '../../utils/dashboardMappers';
 
 const EmployeePmeRefStatusPage = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isOverdueParam = searchParams.get('overdue') === 'true';
   const [users, setUsers] = useState([]);
   const [stations, setStations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,8 +31,15 @@ const EmployeePmeRefStatusPage = () => {
     refStatus: '',
     role: '',
     startDate: '',
-    endDate: ''
+    endDate: '',
+    overdue: isOverdueParam ? 'true' : ''
   });
+
+  useEffect(() => {
+    if (isOverdueParam) {
+      setFilters(prev => prev.overdue === 'true' ? prev : { ...prev, overdue: 'true' });
+    }
+  }, [isOverdueParam]);
 
   const [activePage, setActivePage] = useState(1);
 
@@ -93,8 +103,12 @@ const EmployeePmeRefStatusPage = () => {
       refStatus: '',
       role: '',
       startDate: '',
-      endDate: ''
+      endDate: '',
+      overdue: ''
     });
+    if (searchParams.get('overdue')) {
+      setSearchParams({});
+    }
     setActivePage(1);
   };
 

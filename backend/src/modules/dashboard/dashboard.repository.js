@@ -1804,7 +1804,19 @@ async function getSmSupervisorSummary(stationId, profileId) {
         FROM assessments
         WHERE approved_by = $2::uuid AND approval_status = 'approved'
       ) as completed_approvals,
-      COUNT(DISTINCT p.id) FILTER (WHERE sc.category_code = 'D' AND ($2::uuid != '75524970-3891-4321-9e96-2c0002d601a3'::uuid OR r.name != 'TM'))::int as high_risk_staff
+      COUNT(DISTINCT p.id) FILTER (WHERE sc.category_code = 'D' AND ($2::uuid != '75524970-3891-4321-9e96-2c0002d601a3'::uuid OR r.name != 'TM'))::int as high_risk_staff,
+      (
+        SELECT COUNT(DISTINCT p_sub.id)::int
+        FROM staff_station_postings ssp_sub
+        JOIN profiles p_sub ON p_sub.id = ssp_sub.profile_id
+        JOIN roles r_sub ON r_sub.id = p_sub.role_id
+        WHERE ssp_sub.station_id = $1::uuid
+          AND ssp_sub.is_current = true
+          AND p_sub.status = 'active'
+          AND r_sub.name NOT IN ('AOM', 'SUPER_ADMIN')
+          AND ($2::uuid != '75524970-3891-4321-9e96-2c0002d601a3'::uuid OR r_sub.name != 'TM')
+          AND ((p_sub.pme_due IS NOT NULL AND p_sub.pme_due < NOW()) OR (p_sub.ref_due IS NOT NULL AND p_sub.ref_due < NOW()))
+      ) as pme_ref_overdue
     FROM staff_station_postings ssp
     JOIN profiles p ON p.id = ssp.profile_id
     JOIN roles r ON r.id = p.role_id

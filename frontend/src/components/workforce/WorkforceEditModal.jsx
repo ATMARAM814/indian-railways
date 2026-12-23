@@ -224,18 +224,6 @@ const WorkforceEditModal = ({
               </select>
             </div>
 
-            {/* PME Due Date */}
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>PME Due Date</label>
-              <input
-                type="date"
-                name="pmeDue"
-                value={formData.pmeDue}
-                onChange={handleInputChange}
-                style={{ width: '100%', padding: '10px 12px', fontSize: '13.5px', borderRadius: '8px', border: '1px solid #D7E3EF', outline: 'none' }}
-              />
-            </div>
-
             {/* PME Done Date */}
             <div>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>PME Done Date</label>
@@ -248,13 +236,13 @@ const WorkforceEditModal = ({
               />
             </div>
 
-            {/* REF Due Date */}
+            {/* PME Due Date */}
             <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>REF Due Date</label>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>PME Due Date</label>
               <input
                 type="date"
-                name="refDue"
-                value={formData.refDue}
+                name="pmeDue"
+                value={formData.pmeDue}
                 onChange={handleInputChange}
                 style={{ width: '100%', padding: '10px 12px', fontSize: '13.5px', borderRadius: '8px', border: '1px solid #D7E3EF', outline: 'none' }}
               />
@@ -267,6 +255,18 @@ const WorkforceEditModal = ({
                 type="date"
                 name="refDone"
                 value={formData.refDone}
+                onChange={handleInputChange}
+                style={{ width: '100%', padding: '10px 12px', fontSize: '13.5px', borderRadius: '8px', border: '1px solid #D7E3EF', outline: 'none' }}
+              />
+            </div>
+
+            {/* REF Due Date */}
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>REF Due Date</label>
+              <input
+                type="date"
+                name="refDue"
+                value={formData.refDue}
                 onChange={handleInputChange}
                 style={{ width: '100%', padding: '10px 12px', fontSize: '13.5px', borderRadius: '8px', border: '1px solid #D7E3EF', outline: 'none' }}
               />

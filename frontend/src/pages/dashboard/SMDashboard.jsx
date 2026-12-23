@@ -212,11 +212,12 @@ const SMDashboard = () => {
     { name: 'Cat D', Score: Number(summary.categoryD || 0), fill: '#C53030' }
   ];
 
-  // Risk Distribution Donut Chart Data (Low, Medium, High)
-  const riskDist = [
-    { name: 'Low', value: Number(summary.categoryA || 0) },
-    { name: 'Medium', value: Number(summary.categoryB || 0) + Number(summary.categoryC || 0) },
-    { name: 'High', value: Number(summary.categoryD || 0) }
+  // A/B/C/D Category Distribution Donut Chart Data
+  const abcdCategoryDonutData = [
+    { name: 'Cat A', value: Number(summary.categoryA || 0) },
+    { name: 'Cat B', value: Number(summary.categoryB || 0) },
+    { name: 'Cat C', value: Number(summary.categoryC || 0) },
+    { name: 'Cat D', value: Number(summary.categoryD || 0) }
   ];
 
   const handleViewProfile = (staffMember, e) => {
@@ -517,10 +518,10 @@ const SMDashboard = () => {
           />
 
           <DonutChartCard 
-            title="Risk Distribution"
-            subtitle={`Pointsmen risk level breakdown at ${station?.name || 'Nagpur Junction'}`}
-            data={riskDist}
-            colors={['#2E7D32', '#D69E2E', '#C53030']}
+            title="A/B/C/D Category Distribution"
+            subtitle={`A/B/C/D category breakdown at ${station?.name || 'Nagpur Junction'}`}
+            data={abcdCategoryDonutData}
+            colors={['#1B365D', '#2B6CB0', '#D69E2E', '#C53030']}
           />
         </div>
 
