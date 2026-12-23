@@ -1,6 +1,8 @@
 // TMDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenure } from '../../context/TenureContext';
+import TenureSelector from '../../components/dashboard/TenureSelector';
 import { getTmDashboardData } from '../../api/dashboardApi';
 import { 
   mapPMSectionWisePerformance, 
@@ -24,6 +26,7 @@ import {
 
 const TMDashboard = () => {
   const { user, logout } = useAuth();
+  const { selectedTenure, tenureVersion } = useTenure();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -52,7 +55,7 @@ const TMDashboard = () => {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [tenureVersion]);
 
   if (loading) {
     return (
@@ -79,10 +82,8 @@ const TMDashboard = () => {
   const sectionPerformance = mapPMSectionWisePerformance(graphs.sectionWisePerformance);
   const categoryHistory = mapPMCategoryHistory(graphs.categoryHistory);
 
-  const now = new Date();
-  const fallbackQuarter = Math.floor(now.getMonth() / 3) + 1;
-  const periodicPhaseValue = summary.periodicPhase || `Phase ${fallbackQuarter} - ${now.getFullYear()}`;
-  const periodicQuarterLabel = summary.periodicQuarter || `Q${fallbackQuarter}`;
+  const periodicPhaseValue = selectedTenure?.label || summary.periodicPhase || 'Phase 1 · 2026';
+  const periodicQuarterLabel = selectedTenure?.periodLabel || summary.periodicQuarter || '';
 
   const getHistoryStatusStyle = (status) => {
     const s = (status || '').toLowerCase();
@@ -109,11 +110,14 @@ const TMDashboard = () => {
   return (
     <DashboardLayout>
       <div className="dashboard-content">
-        <div className="page-header-container">
-          <h1 className="page-title">Personal Dashboard</h1>
-          <p className="page-subtitle">
-            Welcome back, <strong>{user?.fullName || user?.full_name || 'Railway Train Manager'}</strong>. Here is your evaluation progress summary.
-          </p>
+        <div className="page-header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
+          <div>
+            <h1 className="page-title">Personal Dashboard</h1>
+            <p className="page-subtitle">
+              Welcome back, <strong>{user?.fullName || user?.full_name || 'Railway Train Manager'}</strong>. Here is your evaluation progress summary.
+            </p>
+          </div>
+          <TenureSelector />
         </div>
 
         {/* KPI Cards Grid */}
