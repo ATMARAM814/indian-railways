@@ -263,7 +263,14 @@ const SuperAdminDashboard = () => {
           <TenureSelector />
         </div>
 
-        <div className="kpi-grid-4">
+        <div className="kpi-grid-6">
+          <StatCard
+            title="Total Stations"
+            value={summary.totalStations}
+            icon={<Building2 size={20} />}
+            type="normal"
+            trend="Total stations across divisions"
+          />
           <StatCard
             title="Total Employees"
             value={summary.totalEmployees}
@@ -288,28 +295,12 @@ const SuperAdminDashboard = () => {
             onClick={() => navigate('/reports?assessmentStatus=evaluation_pending')}
           />
           <StatCard
-            title="Pending Schedule"
-            value={summary.pendingScheduleCount || 0}
-            icon={<CalendarClock size={20} />}
-            type="warning"
-            trend="Staff not scheduled yet"
-            onClick={() => navigate('/workforce/pending-schedule')}
-          />
-          <StatCard
             title="Overdue Staff C and D"
             value={summary.overdueStaff || 0}
             icon={<AlertTriangle size={20} color="#DC2626" />}
             type="danger"
             trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
-          />
-          <StatCard
-            title="TI Wise Status"
-            value="View"
-            icon={<Inbox size={20} />}
-            type="warning"
-            link="/reports/ti-approvals"
-            trend="Evaluation & approval status by TI"
           />
           <StatCard
             title="Division Average Score"

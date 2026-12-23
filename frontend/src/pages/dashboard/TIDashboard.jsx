@@ -242,6 +242,13 @@ const TIDashboard = () => {
         {/* KPI Cards Grid */}
         <div className="kpi-grid-6">
           <StatCard 
+            title="Total Assigned Stations"
+            value={summary.totalStations}
+            icon={<Building2 size={20} />}
+            type="normal"
+            trend="Active station list"
+          />
+          <StatCard 
             title="Total Employees"
             value={summary.totalEmployees}
             icon={<Users size={20} />}
@@ -271,13 +278,6 @@ const TIDashboard = () => {
             type="danger"
             trend="Overdue Category C & D assessments"
             onClick={() => navigate('/workforce/overdue')}
-          />
-          <StatCard 
-            title="Total Assigned Stations"
-            value={summary.totalStations}
-            icon={<Building2 size={20} />}
-            type="normal"
-            trend="Active station list"
           />
           <StatCard 
             title="Section Average Score"
