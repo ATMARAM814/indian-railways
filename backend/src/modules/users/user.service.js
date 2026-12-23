@@ -749,7 +749,9 @@ async function transferUserService(
     'SM': 3,
     'SS': 4,
     'SMS': 4,
-    'TI': 5
+    'TI': 5,
+    'AOM': 6,
+    'SUPER_ADMIN': 7
   };
 
   const oldRole = existingUser.role;
@@ -774,9 +776,27 @@ async function transferUserService(
       `UPDATE profiles SET role_id = $1, designation = $2, updated_at = now() WHERE id = $3`,
       [roleId, newDesignation, targetUserId]
     );
-    if (['PM', 'TM', 'Shunting Master', 'Cabin Master'].includes(newRole)) {
+
+    // On ANY demotion or move into a non-supervisory role, immediately revoke all subordinate links
+    if (isDemotion || ['PM', 'TM', 'Shunting Master', 'Cabin Master', 'SM'].includes(newRole)) {
       await pool.query(
-        `UPDATE profiles SET reporting_officer_id = NULL WHERE reporting_officer_id = $1`,
+        `UPDATE profiles SET reporting_officer_id = NULL, updated_at = now() WHERE reporting_officer_id = $1`,
+        [targetUserId]
+      );
+    }
+
+    // If demoted from AOM (or moving away from AOM), immediately close active division_assignments
+    if (oldRole === 'AOM' && newRole !== 'AOM') {
+      await pool.query(
+        `UPDATE division_assignments SET is_current = false, assigned_to = CURRENT_DATE - INTERVAL '1 day' WHERE profile_id = $1 AND is_current = true`,
+        [targetUserId]
+      );
+    }
+
+    // If moving away from TI, immediately expire TI_AREA station assignments (strictly before today so >= CURRENT_DATE checks drop authority instantly)
+    if (oldRole === 'TI' && newRole !== 'TI') {
+      await pool.query(
+        `UPDATE station_assignments SET assigned_to = CURRENT_DATE - INTERVAL '1 day' WHERE profile_id = $1 AND assignment_type = 'TI_AREA' AND (assigned_to IS NULL OR assigned_to >= CURRENT_DATE)`,
         [targetUserId]
       );
     }
@@ -819,7 +839,7 @@ async function transferUserService(
   } else {
     if (oldRole === 'TI') {
       await pool.query(
-        `UPDATE station_assignments SET assigned_to = CURRENT_DATE WHERE profile_id = $1 AND assignment_type = 'TI_AREA' AND assigned_to IS NULL`,
+        `UPDATE station_assignments SET assigned_to = CURRENT_DATE - INTERVAL '1 day' WHERE profile_id = $1 AND assignment_type = 'TI_AREA' AND (assigned_to IS NULL OR assigned_to >= CURRENT_DATE)`,
         [targetUserId]
       );
     }

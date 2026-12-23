@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const pool = require("../config/database");
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader) {
@@ -18,7 +19,27 @@ function authenticate(req, res, next) {
       process.env.JWT_SECRET
     );
 
-    req.user = decoded;
+    // Sync live role & status so promotions, demotions, and deactivations take effect immediately
+    const liveRes = await pool.query(
+      `SELECT p.status, r.name AS role
+       FROM profiles p
+       JOIN roles r ON r.id = p.role_id
+       WHERE p.id = $1
+       LIMIT 1`,
+      [decoded.userId]
+    );
+
+    if (liveRes.rows.length === 0 || liveRes.rows[0].status !== "active") {
+      return res.status(401).json({
+        success: false,
+        message: "Account is inactive or no longer exists",
+      });
+    }
+
+    req.user = {
+      ...decoded,
+      role: liveRes.rows[0].role,
+    };
     next();
   } catch (error) {
     return res.status(401).json({
