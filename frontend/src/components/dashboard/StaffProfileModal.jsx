@@ -159,8 +159,8 @@ const StaffProfileModal = ({ isOpen, onClose, staff }) => {
             </div>
 
             <div className="staff-modal-grid-item">
-              <span className="staff-modal-label">REPORTING OFFICER</span>
-              <span className="staff-modal-value">{displayVal(staff.reportingOfficer)}</span>
+              <span className="staff-modal-label">ASSESSING OFFICER</span>
+              <span className="staff-modal-value">{displayVal(staff.assessingOfficer || staff.reportingOfficer)}</span>
             </div>
 
             <div className="staff-modal-grid-item">

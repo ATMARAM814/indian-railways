@@ -1,4 +1,5 @@
 const pool = require("../../config/database");
+const { buildAssessingOfficerSql } = require("../../utils/assessingOfficer.util");
 
 async function getAllStations() {
   const query = `
@@ -35,24 +36,8 @@ async function getStationStaff(stationId) {
       d.name as division_name,
       d.zone as "zoneName",
       d.zone as zone_name,
-      COALESCE(
-        (
-          SELECT ro.full_name || ' (' || r_ro.name || ')'
-          FROM profiles ro
-          JOIN roles r_ro ON r_ro.id = ro.role_id
-          WHERE ro.id = p.reporting_officer_id
-          LIMIT 1
-        ),
-        (
-          SELECT p_ti.full_name || ' (TI)'
-          FROM station_assignments sa
-          JOIN profiles p_ti ON p_ti.id = sa.profile_id
-          WHERE sa.station_id = s.id 
-            AND sa.assignment_type = 'TI_AREA'
-            AND sa.assigned_to IS NULL
-          LIMIT 1
-        )
-      ) as "reportingOfficer",
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "reportingOfficer",
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "assessingOfficer",
       COALESCE(
         (
           SELECT ro.full_name || ' (' || r_ro.name || ')'
@@ -776,7 +761,8 @@ async function getStationWorkforceDb(stationId) {
       st.station_code as "stationCode",
       d.name as "divisionName",
       d.zone as "zoneName",
-      ro.full_name as "reportingOfficer"
+      (${buildAssessingOfficerSql('p', 'r', 'st', 'd')}) as "reportingOfficer",
+      (${buildAssessingOfficerSql('p', 'r', 'st', 'd')}) as "assessingOfficer"
     FROM staff_station_postings ssp
     JOIN profiles p ON p.id = ssp.profile_id
     JOIN roles r ON r.id = p.role_id

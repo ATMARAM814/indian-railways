@@ -232,8 +232,8 @@ const EmployeeReportPage = () => {
                   <span style={{ color: '#334155', fontWeight: 700 }}>{summary?.divisionName} ({summary?.divisionCode})</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: '#64748B', fontWeight: 600 }}>Reporting Officer</span>
-                  <span style={{ color: '#334155', fontWeight: 700 }}>{summary?.reportingAuthority}</span>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Assessing Officer</span>
+                  <span style={{ color: '#334155', fontWeight: 700 }}>{summary?.assessingOfficer || summary?.reportingAuthority}</span>
                 </div>
               </div>
             </div>

@@ -1,5 +1,6 @@
 const rawPool = require("../../config/database");
 const { getRequestTenure } = require("../../utils/tenure.util");
+const { buildAssessingOfficerSql } = require("../../utils/assessingOfficer.util");
 
 const SQL_KEYWORDS = new Set([
   "WHERE", "ORDER", "GROUP", "HAVING", "LIMIT", "OFFSET", "JOIN",
@@ -1147,24 +1148,8 @@ async function getStationStaff(stationId, profileId = null) {
       s.station_code as "stationCode",
       d.name as "divisionName",
       d.zone as "zoneName",
-      COALESCE(
-        (
-          SELECT ro.full_name || ' (' || CASE WHEN ro.id = '439a8db6-2546-4858-abbc-3752f4acb536' THEN 'Lobby Supervisor' ELSE r_ro.name END || ')'
-          FROM profiles ro
-          JOIN roles r_ro ON r_ro.id = ro.role_id
-          WHERE ro.id = p.reporting_officer_id
-          LIMIT 1
-        ),
-        (
-          SELECT p_ti.full_name || ' (TI)'
-          FROM station_assignments sa
-          JOIN profiles p_ti ON p_ti.id = sa.profile_id
-          WHERE sa.station_id = s.id 
-            AND sa.assignment_type = 'TI_AREA'
-            AND sa.assigned_to IS NULL
-          LIMIT 1
-        )
-      ) as "reportingOfficer",
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "reportingOfficer",
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "assessingOfficer",
       COALESCE(
         (
           SELECT sc.category_code

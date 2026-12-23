@@ -327,38 +327,80 @@ const WorkforceProfilePage = () => {
               </div>
             </div>
 
-            {/* Reporting Hierarchy Card */}
+            {/* Assessing Officer & Hierarchy Card */}
             <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #D7E3EF', borderRadius: '16px', padding: '24px', boxShadow: '0 1px 3px rgba(11, 35, 65, 0.05)' }}>
-              <h3 style={{ margin: '0 0 20px 0', fontSize: '15px', fontWeight: 700, color: '#0F172A', borderBottom: '1px solid #EEF2F6', paddingBottom: '12px' }}>Reporting Hierarchy</h3>
+              <h3 style={{ margin: '0 0 20px 0', fontSize: '15px', fontWeight: 700, color: '#0F172A', borderBottom: '1px solid #EEF2F6', paddingBottom: '12px' }}>Assessing Officer & Hierarchy</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
-                {/* Train Manager specific hierarchy */}
-                {['TM', 'Train Manager'].includes(profile.role) && (
-                  <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', borderLeft: '3px solid #1B365D' }}>
-                    <span style={{ fontSize: '10.5px', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>
-                      Reporting Officer ({profile.reportingOfficer?.role || profile.hierarchy?.reportingOfficer?.role || 'Supervisor'})
-                    </span>
-                    <strong style={{ display: 'block', fontSize: '13.5px', color: '#0F172A', marginTop: '2px' }}>
-                      {profile.reportingOfficer?.full_name || profile.hierarchy?.reportingOfficer?.full_name || profile.hierarchy?.assignedSms?.full_name || profile.hierarchy?.assignedSm?.full_name || 'No Supervisor Assigned'}
-                    </strong>
-                    {(profile.reportingOfficer?.hrms_id || profile.hierarchy?.reportingOfficer?.hrms_id) && (
-                      <span style={{ fontSize: '12px', color: '#64748B' }}>
-                        HRMS: {profile.reportingOfficer?.hrms_id || profile.hierarchy?.reportingOfficer?.hrms_id}
-                      </span>
-                    )}
-                  </div>
-                )}
+                {/* Resolved Dynamic Assessing Officer for ALL Roles */}
+                <div style={{ padding: '12px', backgroundColor: '#EFF6FF', borderRadius: '8px', borderLeft: '3px solid #2563EB' }}>
+                  <span style={{ fontSize: '10.5px', color: '#1E40AF', textTransform: 'uppercase', fontWeight: 700 }}>
+                    Assessing Officer
+                  </span>
+                  {(() => {
+                    const role = profile.role;
+                    const { assignedTi, assignedAom, assignedSms, reportingOfficer } = profile.hierarchy || {};
+                    const isLobbySup = (obj) => obj && (obj.hrms_id === 'BKFOEQ' || obj.id === '439a8db6-2546-4858-abbc-3752f4acb536' || obj.full_name?.toUpperCase().includes('KAKIRWAR'));
+                    let officer = null;
+                    let roleLabel = '';
+
+                    if (['PM', 'Pointsman', 'Shunting Master', 'SHUNTING MASTER', 'SHM'].includes(role)) {
+                      if (assignedSms?.full_name) { officer = assignedSms; roleLabel = 'SMS'; }
+                      else if (assignedTi?.full_name) { officer = assignedTi; roleLabel = 'TI'; }
+                      else if (assignedAom?.full_name) { officer = assignedAom; roleLabel = 'AOM'; }
+                    } else if (['SM', 'Station Master', 'STATION MASTER'].includes(role)) {
+                      if (assignedTi?.full_name) { officer = assignedTi; roleLabel = 'TI'; }
+                      else if (assignedAom?.full_name) { officer = assignedAom; roleLabel = 'AOM'; }
+                    } else if (['SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent', 'Cabin Master', 'CABIN MASTER'].includes(role)) {
+                      if (assignedSms?.full_name) { officer = assignedSms; roleLabel = 'SMS'; }
+                      else if (assignedTi?.full_name) { officer = assignedTi; roleLabel = 'TI'; }
+                      else if (assignedAom?.full_name) { officer = assignedAom; roleLabel = 'AOM'; }
+                    } else if (['TM', 'Train Manager'].includes(role)) {
+                      if (isLobbySup(reportingOfficer)) { officer = reportingOfficer; roleLabel = 'Lobby Supervisor'; }
+                      else if (assignedSms?.full_name) { officer = assignedSms; roleLabel = 'SMS'; }
+                      else if (assignedAom?.full_name) { officer = assignedAom; roleLabel = 'AOM'; }
+                    } else if (['SMS', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'TI', 'Traffic Inspector'].includes(role)) {
+                      if (assignedAom?.full_name) { officer = assignedAom; roleLabel = 'AOM'; }
+                    } else if (role === 'AOM' || role === 'SUPER_ADMIN') {
+                      return (
+                        <strong style={{ display: 'block', fontSize: '13.5px', color: '#0F172A', marginTop: '2px' }}>
+                          Division / System Authority
+                        </strong>
+                      );
+                    }
+
+                    if (!officer) {
+                      return (
+                        <strong style={{ display: 'block', fontSize: '13.5px', color: '#64748B', marginTop: '2px' }}>
+                          Not Assigned
+                        </strong>
+                      );
+                    }
+                    return (
+                      <>
+                        <strong style={{ display: 'block', fontSize: '13.5px', color: '#0F172A', marginTop: '2px' }}>
+                          {officer.full_name} ({roleLabel})
+                        </strong>
+                        {officer.hrms_id && (
+                          <span style={{ fontSize: '12px', color: '#475569' }}>
+                            HRMS: {officer.hrms_id}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
 
                 {/* Pointsman/Shunting Master specific hierarchy */}
                 {['PM', 'Shunting Master'].includes(profile.role) && (
                   <>
                     <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', borderLeft: '3px solid #1B365D' }}>
-                      <span style={{ fontSize: '10.5px', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Station Master (SM)</span>
+                      <span style={{ fontSize: '10.5px', color: '#64748B', textTransform: 'uppercase', fontWeight: 600 }}>Station Master Supervisor (SMS)</span>
                       <strong style={{ display: 'block', fontSize: '13.5px', color: '#0F172A', marginTop: '2px' }}>
-                        {profile.hierarchy?.assignedSm?.full_name || 'No SM Assigned'}
+                        {profile.hierarchy?.assignedSms?.full_name || 'No SMS Assigned'}
                       </strong>
-                      {profile.hierarchy?.assignedSm?.hrms_id && (
-                        <span style={{ fontSize: '12px', color: '#64748B' }}>HRMS: {profile.hierarchy.assignedSm.hrms_id}</span>
+                      {profile.hierarchy?.assignedSms?.hrms_id && (
+                        <span style={{ fontSize: '12px', color: '#64748B' }}>HRMS: {profile.hierarchy.assignedSms.hrms_id}</span>
                       )}
                     </div>
                     <div style={{ padding: '12px', backgroundColor: '#F8FAFC', borderRadius: '8px', borderLeft: '3px solid #1B365D' }}>

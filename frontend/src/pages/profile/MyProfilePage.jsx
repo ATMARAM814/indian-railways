@@ -529,34 +529,32 @@ const MyProfilePage = () => {
               />
               <DetailField 
                 icon={<User />} 
-                label="Reporting Officer" 
+                label="Assessing Officer" 
                 value={(() => {
-                  const directRo = profile.reportingOfficer || profile.hierarchy?.reportingOfficer;
-                  if (directRo?.full_name) {
-                    const isRoKakirwar = directRo.hrms_id === 'BKFOEQ' || directRo.id === '439a8db6-2546-4858-abbc-3752f4acb536' || directRo.full_name?.toUpperCase().includes('KAKIRWAR');
-                    return `${directRo.full_name} (${isRoKakirwar ? 'Lobby Supervisor' : (directRo.role || 'Reporting Officer')})`;
-                  }
                   const role = profile.role;
-                  const { assignedSm, assignedTi, assignedAom, assignedSms } = profile.hierarchy || {};
-                  const isSmKakirwar = assignedSm?.hrms_id === 'BKFOEQ' || assignedSm?.id === '439a8db6-2546-4858-abbc-3752f4acb536' || assignedSm?.full_name?.toUpperCase().includes('KAKIRWAR');
-                  if (role === 'TM') {
+                  const { assignedTi, assignedAom, assignedSms, reportingOfficer } = profile.hierarchy || {};
+                  const isLobbySup = (obj) => obj && (obj.hrms_id === 'BKFOEQ' || obj.id === '439a8db6-2546-4858-abbc-3752f4acb536' || obj.full_name?.toUpperCase().includes('KAKIRWAR'));
+                  if (['PM', 'Pointsman', 'Shunting Master', 'SHUNTING MASTER', 'SHM'].includes(role)) {
                     if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
-                    if (assignedSm?.full_name) return `${assignedSm.full_name} (${isSmKakirwar ? 'Lobby Supervisor' : 'SM'})`;
-                    return '—';
-                  }
-                  if (role === 'PM' || role === 'Shunting Master' || role === 'SHUNTING MASTER' || role === 'SHM') {
-                    if (assignedSm?.full_name) return `${assignedSm.full_name} (${isSmKakirwar ? 'Lobby Supervisor' : 'SM'})`;
                     if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
-                  } else if (role === 'SM' || role === 'SS' || role === 'Cabin Master' || role === 'CABIN MASTER') {
+                  } else if (['SM', 'Station Master', 'STATION MASTER'].includes(role)) {
                     if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
-                  } else if (role === 'TI') {
+                  } else if (['SS', 'Station Master Incharge', 'STATION MASTER INCHARGE', 'Station Superintendent', 'Cabin Master', 'CABIN MASTER'].includes(role)) {
+                    if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
+                    if (assignedTi?.full_name) return `${assignedTi.full_name} (TI)`;
                     if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
-                  } else if (role === 'AOM') {
-                    return 'Sr. DOM';
+                  } else if (['TM', 'Train Manager'].includes(role)) {
+                    if (isLobbySup(reportingOfficer)) return `${reportingOfficer.full_name} (Lobby Supervisor)`;
+                    if (assignedSms?.full_name) return `${assignedSms.full_name} (SMS)`;
+                    if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
+                  } else if (['SMS', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'TI', 'Traffic Inspector'].includes(role)) {
+                    if (assignedAom?.full_name) return `${assignedAom.full_name} (AOM)`;
+                  } else if (role === 'AOM' || role === 'SUPER_ADMIN') {
+                    return 'Division / System Authority';
                   }
-                  return '—';
+                  return 'Not Assigned';
                 })()} 
               />
               <DetailField 

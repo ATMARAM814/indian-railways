@@ -1,5 +1,6 @@
 const pool = require("../../config/database");
 const { getRequestTenure } = require("../../utils/tenure.util");
+const { buildAssessingOfficerSql } = require("../../utils/assessingOfficer.util");
 
 // ==========================================
 // SCOPE RESOLUTION HELPERS (USED BY SERVICE)
@@ -1414,13 +1415,8 @@ async function getEmployeeReportDb(employeeId) {
       d.name as "divisionName",
       d.code as "divisionCode",
       sc.category_code as "category",
-      CASE
-        WHEN r.name IN ('PM', 'Shunting Master') THEN COALESCE(sm.full_name, ti.full_name, aom.full_name, 'Reporting Authority')
-        WHEN r.name IN ('SM', 'SS', 'TM') THEN COALESCE(ti.full_name, aom.full_name, 'Reporting Authority')
-        WHEN r.name = 'TI' THEN COALESCE(aom.full_name, 'Reporting Authority')
-        WHEN r.name = 'AOM' THEN 'Sr. DOM'
-        ELSE 'Reporting Authority'
-      END as "reportingAuthority"
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "reportingAuthority",
+      (${buildAssessingOfficerSql('p', 'r', 's', 'd')}) as "assessingOfficer"
     FROM profiles p
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
