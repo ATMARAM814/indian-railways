@@ -428,7 +428,7 @@ const SuperAdminDashboard = () => {
           </div>
 
           {/* Operations Managers Card (AOM) */}
-          <div className="role-stat-card aom" onClick={() => navigate('/workforce/aom-users')}>
+          <div className="role-stat-card aom" style={{ cursor: 'default' }}>
             <div className="role-stat-info">
               <div className="role-stat-title-container">
                 <span className="role-stat-title">AOM</span>
