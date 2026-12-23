@@ -80,7 +80,7 @@ const ReportsDashboardPage = () => {
         'Latest Score': emp.latestScore != null ? `${Number(emp.latestScore).toFixed(1)}%` : '-',
         'Average Score': emp.averageScore != null ? `${Number(emp.averageScore).toFixed(1)}%` : '-',
         'Last Assessed': emp.lastAssessmentDate ? new Date(emp.lastAssessmentDate).toLocaleDateString('en-GB') : '-',
-        'Approval Status': emp.approvalStatus || '-'
+        'Approval Status': emp.approvalStatus === 'approved' ? 'Approved' : '-'
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(dataToExport);
@@ -126,7 +126,7 @@ const ReportsDashboardPage = () => {
         emp.latestScore != null ? `${Number(emp.latestScore).toFixed(1)}%` : '-',
         emp.averageScore != null ? `${Number(emp.averageScore).toFixed(1)}%` : '-',
         emp.lastAssessmentDate ? new Date(emp.lastAssessmentDate).toLocaleDateString('en-GB') : '-',
-        emp.approvalStatus || '-'
+        emp.approvalStatus === 'approved' ? 'Approved' : '-'
       ]);
 
       const doc = new jsPDF('landscape');

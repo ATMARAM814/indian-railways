@@ -79,6 +79,8 @@ function buildAssessmentsWhere(filters, scope, values) {
     values.push(scope.divisionId);
     conditions.push(`s.division_id = $${values.length}`);
     conditions.push(`a.assessed_role_code IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
+  } else if (scope.type === "SUPER_ADMIN") {
+    conditions.push(`a.assessed_role_code IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
   }
 
   // --- Filters ---
@@ -295,6 +297,8 @@ function buildStaffPerformanceWhere(filters, scope, values) {
     values.push(scope.divisionId);
     conditions.push(`s.division_id = $${values.length}`);
     conditions.push(`r.name IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
+  } else if (scope.type === "SUPER_ADMIN") {
+    conditions.push(`r.name IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
   }
 
   // --- Filters ---
@@ -412,9 +416,12 @@ async function getStaffPerformanceReport(filters, scope) {
       COALESCE(AVG(a.percentage)::numeric(10,2), 0) as "averageScore",
       COALESCE(MAX(a.percentage)::numeric(10,2), 0) as "highestScore",
       COALESCE(MIN(a.percentage)::numeric(10,2), 0) as "lowestScore",
-      latest_a.percentage as "latestScore",
-      latest_a.evaluated_at as "lastAssessmentDate",
-      latest_a.approval_status as "approvalStatus"
+      latest_completed.percentage as "latestScore",
+      latest_completed.evaluated_at as "lastAssessmentDate",
+      CASE
+        WHEN latest_completed.approval_status = 'approved' THEN 'approved'
+        ELSE NULL
+      END as "approvalStatus"
     FROM profiles p
     JOIN roles r ON r.id = p.role_id
     LEFT JOIN staff_station_postings ssp ON ssp.profile_id = p.id AND ssp.is_current = true
@@ -431,11 +438,18 @@ async function getStaffPerformanceReport(filters, scope) {
       SELECT id, status, percentage, evaluated_at, approval_status, created_at
       FROM assessments
       WHERE assessed_user_id = p.id ${latestDateCond}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) latest_a ON true
+    LEFT JOIN LATERAL (
+      SELECT id, percentage, evaluated_at, approval_status
+      FROM assessments
+      WHERE assessed_user_id = p.id AND status = 'completed' ${latestDateCond}
+      ORDER BY evaluated_at DESC NULLS LAST, created_at DESC, id DESC
+      LIMIT 1
+    ) latest_completed ON true
     ${whereClause}
-    GROUP BY p.id, p.full_name, p.hrms_id, r.name, s.station_name, sc.category_code, latest_a.percentage, latest_a.evaluated_at, latest_a.approval_status
+    GROUP BY p.id, p.full_name, p.hrms_id, r.name, s.station_name, sc.category_code, latest_completed.percentage, latest_completed.evaluated_at, latest_completed.approval_status
     ORDER BY p.full_name
     LIMIT $${values.length + 1} OFFSET $${values.length + 2};
   `;
@@ -479,7 +493,7 @@ async function countStaffPerformanceReport(filters, scope) {
       SELECT id, status, percentage, evaluated_at, approval_status, created_at
       FROM assessments
       WHERE assessed_user_id = p.id ${latestDateCond}
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) latest_a ON true
     ${whereClause};
@@ -714,6 +728,8 @@ function buildApprovalWhere(filters, scope, values) {
   } else if (scope.type === "AOM") {
     values.push(scope.divisionId);
     conditions.push(`s.division_id = $${values.length}`);
+    conditions.push(`a.assessed_role_code IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
+  } else if (scope.type === "SUPER_ADMIN") {
     conditions.push(`a.assessed_role_code IN ('PM', 'SM', 'TM', 'SS', 'TI', 'Station Master Supervisor', 'STATION MASTER SUPERVISOR', 'SMS', 'Cabin Master', 'CABIN MASTER', 'Shunting Master', 'SHUNTING MASTER', 'SHM')`);
   }
 

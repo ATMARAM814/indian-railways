@@ -28,22 +28,6 @@ const WorkforcePerformanceTable = ({ workforceList, pagination, onPageChange }) 
         </span>
       );
     }
-    if (status === 'rejected') {
-      return (
-        <span className="inline-flex items-center gap-1 text-rose-600 font-bold text-[11px]">
-          <XCircle size={12} />
-          Rejected
-        </span>
-      );
-    }
-    if (status === 'pending_approval' || status === 'pending') {
-      return (
-        <span className="inline-flex items-center gap-1 text-amber-600 font-bold text-[11px]">
-          <AlertCircle size={12} />
-          Pending Approval
-        </span>
-      );
-    }
     return <span className="text-slate-400 font-semibold text-[11px]">-</span>;
   };
 
@@ -95,10 +79,10 @@ const WorkforcePerformanceTable = ({ workforceList, pagination, onPageChange }) 
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-center font-bold text-[#0B2341]">
-                    {emp.latestScore ? `${Number(emp.latestScore).toFixed(1)}%` : '-'}
+                    {emp.latestScore != null ? `${Number(emp.latestScore).toFixed(1)}%` : '-'}
                   </td>
                   <td className="px-4 py-3 text-xs text-center font-bold text-[#0B2341]">
-                    {emp.averageScore ? `${Number(emp.averageScore).toFixed(1)}%` : '-'}
+                    {emp.averageScore != null ? `${Number(emp.averageScore).toFixed(1)}%` : '-'}
                   </td>
                   <td className="px-4 py-3 text-xs text-slate-500 font-semibold">
                     {emp.lastAssessmentDate ? new Date(emp.lastAssessmentDate).toLocaleDateString('en-GB') : '-'}
